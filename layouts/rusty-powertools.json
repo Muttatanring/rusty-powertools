@@ -6,7 +6,10 @@
     "version": "0.1.19"
   },
   "type": "row",
-  "divider": null,
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
   "options": {
     "pane_gaps": {
       "kind": "choice",
@@ -32,6 +35,15 @@
         }
       ],
       "set": {
+        "off": {
+          "main": {
+            "content": {
+              "pane": {
+                "gap": 0
+              }
+            }
+          }
+        },
         "4": {
           "main": {
             "content": {
@@ -159,6 +171,7 @@
     {
       "id": "sidebar",
       "type": "column",
+      "background": "chrome",
       "size": {
         "px": 230
       },
@@ -178,19 +191,6 @@
           }
         },
         {
-          "id": "sidebar-search",
-          "type": "block",
-          "size": {
-            "px": 34
-          },
-          "content": {
-            "mod": "rusty-panel-rail",
-            "props": {
-              "part": "search"
-            }
-          }
-        },
-        {
           "id": "usage-side",
           "type": "block",
           "size": {
@@ -200,19 +200,6 @@
             "mod": "agent-usage",
             "props": {
               "role": "side"
-            }
-          }
-        },
-        {
-          "id": "sidebar-tools",
-          "type": "block",
-          "size": {
-            "px": 40
-          },
-          "content": {
-            "mod": "rusty-panel-rail",
-            "props": {
-              "part": "sidebar"
             }
           }
         },
@@ -230,7 +217,7 @@
               "id": "agents",
               "type": "block",
               "size": {
-                "px": 497
+                "weight": 1
               },
               "min": 90,
               "content": {
@@ -280,15 +267,6 @@
       ]
     },
     {
-      "id": "sidebar-workspace-gap",
-      "type": "row",
-      "hidden": false,
-      "size": {
-        "px": 8
-      },
-      "children": []
-    },
-    {
       "id": "main-area",
       "type": "column",
       "children": [
@@ -321,7 +299,7 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "tabs"
+                "mod": "tabs-names"
               }
             }
           ]
@@ -329,11 +307,14 @@
         {
           "id": "center",
           "type": "stack",
+          "padding": 8,
           "active": "work",
           "children": [
             {
               "id": "work",
               "type": "row",
+              "padding": 0,
+              "gap": 8,
               "children": [
                 {
                   "id": "view",
@@ -377,10 +358,10 @@
                   "id": "panel",
                   "type": "row",
                   "size": {
-                    "px": 560
+                    "px": 420
                   },
-                  "min": 500,
-                  "max": 700,
+                  "min": 280,
+                  "max": 900,
                   "children": [
                     {
                       "id": "panel-body",
@@ -445,10 +426,6 @@
                         "px": 44
                       }
                     }
-                  ],
-                  "padding": [
-                    1,
-                    0
                   ],
                   "resizable": true,
                   "border": {
