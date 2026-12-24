@@ -428,6 +428,14 @@
           ]
         },
         {
+          "id": "work-body-top-margin",
+          "type": "row",
+          "size": {
+            "px": 8
+          },
+          "children": []
+        },
+        {
           "id": "work-body",
           "type": "row",
           "children": [
@@ -435,7 +443,7 @@
               "id": "sheet-left-margin",
               "type": "row",
               "size": {
-                "px": 8
+                "px": 16
               },
               "children": []
             },
@@ -595,11 +603,19 @@
               "id": "sheet-right-margin",
               "type": "row",
               "size": {
-                "px": 8
+                "px": 16
               },
               "children": []
             }
           ]
+        },
+        {
+          "id": "work-body-bottom-margin",
+          "type": "row",
+          "size": {
+            "px": 8
+          },
+          "children": []
         },
         {
           "id": "status-row",
