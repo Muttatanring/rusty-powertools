@@ -421,13 +421,7 @@
                       }
                     }
                   ],
-                  "resizable": true,
-                  "border": {
-                    "width": 1,
-                    "color": "border"
-                  },
-                  "radius": 10,
-                  "background": "background"
+                  "resizable": true
                 },
                 {
                   "id": "skillshare-panel",
