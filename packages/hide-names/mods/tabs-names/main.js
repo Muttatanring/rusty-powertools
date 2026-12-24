@@ -359,6 +359,9 @@ export default class Tabs extends View {
   render(cx) {
     const t = theme();
     if (this.menu) return this.renderMenu(t);
+    // names: the Rusty card-on-canvas layout draws a full chrome toolbar and has no sheet edge
+    // for the active tab's feet to join.
+    const rustyShell = props()?.rustyShell === true;
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const hidden = shared("names.hidden") === true; // names:
@@ -468,8 +471,8 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .when(c.active && !compact && !rustyShell, el => el.child(foot("left").left(0)))
+        .when(c.active && !compact && !rustyShell, el => el.child(foot("right").right(0)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
@@ -508,6 +511,7 @@ export default class Tabs extends View {
     const windowIcon = name => svg(`mods/tabs-names/win-${name}.svg`).size(windows && !compact ? 16 : 14);
     const captionSize = compact ? 20 : windows ? 28 : 22;
     return h_flex().id("sheet-tab-row").relative().size_full().min_w(0).pl(left).pr(right)
+      .when(rustyShell, el => el.bg(t.chrome).border_b(1).border_color(t.border))
       .on_size_change(({ width }, cx) => {
         if (width === this.rowWidth) return;
         this.rowWidth = width;

@@ -274,7 +274,7 @@
           "id": "topbar",
           "type": "row",
           "size": {
-            "px": 42
+            "px": 46
           },
           "children": [
             {
@@ -299,10 +299,14 @@
               },
               "window_drag": true,
               "content": {
-                "mod": "tabs-names"
+                "mod": "tabs-names",
+                "props": {
+                  "rustyShell": true
+                }
               }
             }
-          ]
+          ],
+          "background": "chrome"
         },
         {
           "id": "center",
@@ -415,16 +419,6 @@
                       "size": {
                         "weight": 1
                       }
-                    },
-                    {
-                      "id": "activity",
-                      "type": "block",
-                      "content": {
-                        "mod": "rusty-panel-rail"
-                      },
-                      "size": {
-                        "px": 44
-                      }
                     }
                   ],
                   "resizable": true,
@@ -466,8 +460,18 @@
           ]
         },
         {
+          "id": "status-divider",
+          "type": "row",
+          "children": [],
+          "size": {
+            "px": 1
+          },
+          "background": "border"
+        },
+        {
           "id": "status-row",
           "type": "row",
+          "background": "chrome",
           "resizable": false,
           "size": {
             "px": 34
