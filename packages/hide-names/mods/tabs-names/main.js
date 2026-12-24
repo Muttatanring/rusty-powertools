@@ -359,8 +359,8 @@ export default class Tabs extends View {
   render(cx) {
     const t = theme();
     if (this.menu) return this.renderMenu(t);
-    // names: the Rusty card-on-canvas layout draws a full chrome toolbar and has no sheet edge
-    // for the active tab's feet to join.
+    // names: the Rusty card-on-canvas layout draws a full chrome toolbar, has no sheet edge for
+    // the active tab's feet to join, and delegates panel switching to its right activity rail.
     const rustyShell = props()?.rustyShell === true;
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
@@ -399,8 +399,9 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = buttons.reduce((sum, button) => sum + button.width, editor ? EDITOR_WIDTH + EDITOR_GAP : 0);
-    const iconWidths = buttons.length * TOOL_ICON_WIDTH + (editor ? TOOL_ICON_WIDTH + EDITOR_GAP : 0);
+    const toolbarButtons = rustyShell ? [] : buttons;
+    const panelWidths = toolbarButtons.reduce((sum, button) => sum + button.width, editor ? EDITOR_WIDTH + EDITOR_GAP : 0);
+    const iconWidths = toolbarButtons.length * TOOL_ICON_WIDTH + (editor ? TOOL_ICON_WIDTH + EDITOR_GAP : 0);
     const panelLabels = shared(TOOLBAR_LABELS) === true && tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -563,7 +564,7 @@ export default class Tabs extends View {
         // names: Editor, then the panels of panels.js.
         .when(panelIcons && editor, el => el.child(toolButton("toggle-editor", "Editor", "mods/workspace-chrome/square-pen.svg", editorOpen,
           () => this.editorAction(selected, "toggle-editor"), editorOpen ? "Close this tab’s file editor" : "Open this tab’s file editor").mr(EDITOR_GAP)))
-        .when(panelIcons, el => el.children(buttons.map(panelButton)))
+        .when(panelIcons && !rustyShell, el => el.children(buttons.map(panelButton)))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))
