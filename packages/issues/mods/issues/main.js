@@ -17,7 +17,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Popover, Scrollbar, ScrollHandle, TextView, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { spaces, panes, focused, exec, theme, props, window, layout, layoutOptions, shared, nextCommand, openOverlay, run, checking, keys } from "herdr";
+import { spaces, panes, focused, exec, theme, props, window, layout, layoutOptions, shared, setShared, nextCommand, openOverlay, run, checking, keys } from "herdr";
 import { repoOf, fetchIssues, isDenied, search, grouped, VIEWS, forAgent, ago, setPriority, editIssue, isPriority, isBlocked, classify, areaOf, typeOf,
   priorityLabel, priorityLevels, listLabels, createLabel, addLabel, addListed, addPriority, removeLabel, tidyBody } from "./data.js";
 
@@ -30,6 +30,33 @@ const KEEP_PLACES = 60;        // folders whose repository is remembered
 const KEEP_REFS = 20;          // checkouts whose branches are remembered, to see them move
 const KEEP_VIEWS = 60;         // repositories whose chosen view is remembered
 const KEEP_BYTES = 900 << 10;  // most UTF-8 bytes the kept issues may take (the store refuses a value over 1 MiB)
+
+// Keep the issue cache and folds when Rusty moves this panel to explicit `bare` props.
+// Herdr scopes localStorage by props, so this temporary shared snapshot bridges the old scope.
+function transferRustyBareStorage(mod, p) {
+  if (typeof shared !== "function" || typeof setShared !== "function" || shared("layout") !== "rusty-powertools" || p?.overlay || p?.root || p?.tab || p?.menu || p?.confirm || p?.failure) return;
+  const clean = { ...(p ?? {}) };
+  delete clean.bare;
+  const stable = (value) => Array.isArray(value) ? value.map(stable)
+    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])])) : value;
+  const scope = JSON.stringify(stable(clean)), key = `rusty-powertools.storage.${mod}.v1`;
+  const current = shared(key), transfers = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  if (p?.bare === true) {
+    const values = transfers[scope];
+    if (!values || typeof values !== "object" || Array.isArray(values)) return;
+    for (const [name, value] of Object.entries(values)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+    delete transfers[scope];
+    setShared(key, Object.keys(transfers).length ? transfers : null);
+    return;
+  }
+  if (transfers[scope]) return;
+  const values = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (name !== null) values[name] = localStorage.getItem(name);
+  }
+  if (Object.keys(values).length) setShared(key, { ...transfers, [scope]: values });
+}
 
 function load(name, fallback) {
   try { return JSON.parse(localStorage.getItem(name) ?? "null") ?? fallback; } catch { return fallback; }
@@ -125,6 +152,7 @@ function inSheet(node, inside = false) {
 
 export default class Issues extends View {
   init(_props, cx) {
+    transferRustyBareStorage(MOD, props());
     // Repository → the view chosen for it. `view` is the shown repository's (null: none chosen), and
     // `start` the one it has until then: Type without priority labels, null before they are known.
     this.views = load("views", {}); this.view = null; this.start = null;

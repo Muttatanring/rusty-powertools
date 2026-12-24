@@ -33,6 +33,30 @@ const FIELDS = ["Database", "User", "Port", "Password"];
 // These are keyring entry IDs only. Older versions used "Secret" for the ID
 // and timestamped new saves. Their age cannot establish completion.
 const NOTES = "keyring:new";
+
+// Herdr scopes localStorage by props. Preserve the panel's saved connections and cleanup notes
+// while Rusty changes it from implicit sheet styling to explicit `bare` props.
+function transferRustyBareStorage(p) {
+  if (typeof shared !== "function" || typeof setShared !== "function" || shared("layout") !== "rusty-powertools" || p?.overlay || p?.menu || p?.confirm || p?.tab || p?.root) return;
+  const scope = "{}", key = "rusty-powertools.storage.database-explorer.v1";
+  const current = shared(key), transfers = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  if (p?.bare === true) {
+    const values = transfers[scope];
+    if (!values || typeof values !== "object" || Array.isArray(values)) return;
+    for (const [name, value] of Object.entries(values)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+    delete transfers[scope];
+    setShared(key, Object.keys(transfers).length ? transfers : null);
+    return;
+  }
+  if (transfers[scope]) return;
+  const values = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (name !== null) values[name] = localStorage.getItem(name);
+  }
+  if (Object.keys(values).length) setShared(key, { ...transfers, [scope]: values });
+}
+
 function cleanupNotes() {
   return JSON.parse(localStorage.getItem(NOTES) || "[]").map((n) => ({
     space: n.space,
@@ -55,6 +79,7 @@ export default class Explorer extends View {
     const p = props();
     const Other = p?.menu ? Menu : p?.confirm ? Confirm : p?.overlay && !p.tab ? Launch : null;
     if (Other) return void (this.other = new Other(p, cx));
+    transferRustyBareStorage(p);
     if (p?.tab) this.viewer = new Viewer(p, cx);
     // A layout may say outright that the panel has no frame of its own (render()).
     this.bare = p?.bare === true;

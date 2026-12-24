@@ -34,7 +34,7 @@ const a = globalThis.issuesApp;
 export const run = (...args) => { a.commands.push(args); }, openOverlay = spec => { a.commands.push(["overlay", spec]); };
 export const spaces = () => [{ active: true, folder: a.folder, machine: a.machine, tabs: [{ id: "t1" }] }], panes = () => a.panes, focused = () => a.pane;
 export const exec = (...args) => a.exec(...args);
-export const shared = name => a.shared[name], layoutOptions = () => ({});
+export const shared = name => a.shared[name], setShared = (name, value) => { a.shared[name] = value; }, layoutOptions = () => ({});
 export const theme = () => new Proxy({}, { get: () => "#000000" }), props = () => null;
 export const window = () => ({ visible: a.visible, active: a.active, platform: "macos" }), layout = () => a.layout;
 export const nextCommand = () => new Promise(done => { a.command = done; }), checking = () => false, keys = () => a.keymap;

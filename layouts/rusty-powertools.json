@@ -173,7 +173,7 @@
       "type": "column",
       "background": "chrome",
       "size": {
-        "px": 230
+        "px": 268
       },
       "min": 44,
       "max": 480,
@@ -187,7 +187,10 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "workspace-chrome"
+            "mod": "side-names",
+            "props": {
+              "part": "top"
+            }
           }
         },
         {
@@ -214,17 +217,6 @@
           },
           "children": [
             {
-              "id": "agents",
-              "type": "block",
-              "size": {
-                "weight": 1
-              },
-              "min": 90,
-              "content": {
-                "mod": "mark-agents-unread"
-              }
-            },
-            {
               "id": "spaces",
               "type": "block",
               "size": {
@@ -234,6 +226,17 @@
               "content": {
                 "mod": "spaces-sidebar"
               }
+            },
+            {
+              "id": "agents",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "min": 90,
+              "content": {
+                "mod": "mark-agents-unread"
+              }
             }
           ]
         },
@@ -241,12 +244,12 @@
           "id": "sidebar-footer",
           "type": "block",
           "size": {
-            "px": 69
+            "px": 35
           },
           "content": {
-            "mod": "workspace-chrome",
+            "mod": "side-names",
             "props": {
-              "footer": true
+              "part": "foot"
             }
           }
         },
@@ -375,66 +378,70 @@
                   "shadow": "sm",
                   "children": [
                     {
-                      "id": "sheet",
-                      "type": "row",
-                      "size": {
-                        "weight": 1
-                      },
+                      "id": "panel-body",
+                      "type": "stack",
+                      "active": "files",
                       "children": [
                         {
-                          "id": "panel-body",
-                          "type": "stack",
-                          "active": "files",
-                          "children": [
-                            {
-                              "id": "files",
-                              "type": "block",
-                              "content": {
-                                "mod": "file-explorer"
-                              }
-                            },
-                            {
-                              "id": "changes",
-                              "type": "block",
-                              "content": {
-                                "mod": "git-panel"
-                              }
-                            },
-                            {
-                              "id": "database",
-                              "hidden": true,
-                              "type": "block",
-                              "content": {
-                                "mod": "database-explorer"
-                              }
-                            },
-                            {
-                              "id": "search",
-                              "type": "block",
-                              "content": {
-                                "mod": "project-search",
-                                "props": {
-                                  "back": {
-                                    "stack": "panel-body",
-                                    "child": "files"
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "id": "issues",
-                              "type": "block",
-                              "hidden": true,
-                              "content": {
-                                "mod": "issues"
-                              }
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "file-explorer",
+                            "props": {
+                              "bare": true
                             }
-                          ],
-                          "size": {
-                            "weight": 1
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "git-panel",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "database",
+                          "hidden": true,
+                          "type": "block",
+                          "content": {
+                            "mod": "database-explorer",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "search",
+                          "type": "block",
+                          "content": {
+                            "mod": "project-search",
+                            "props": {
+                              "back": {
+                                "stack": "panel-body",
+                                "child": "files"
+                              },
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "issues",
+                          "type": "block",
+                          "hidden": true,
+                          "content": {
+                            "mod": "issues",
+                            "props": {
+                              "bare": true
+                            }
                           }
                         }
-                      ]
+                      ],
+                      "size": {
+                        "weight": 1
+                      }
                     },
                     {
                       "id": "activity",

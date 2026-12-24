@@ -163,6 +163,33 @@ function inSheet() {
   return walk(layout(), false) === true;
 }
 
+// A one-time bridge for the Rusty panel changing from implicit sheet styling to bare props.
+// Herdr scopes localStorage by props, so copy the old scope before the layout adds `bare`.
+function transferRustyBareStorage(mod, p) {
+  if (typeof shared !== "function" || typeof setShared !== "function" || shared("layout") !== "rusty-powertools" || p?.overlay || p?.root || p?.tab || p?.menu || p?.confirm || p?.failure || p?.reviewBase || p?.branchPicker || p?.naming) return;
+  const clean = { ...(p ?? {}) };
+  delete clean.bare;
+  const stable = (value) => Array.isArray(value) ? value.map(stable)
+    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])])) : value;
+  const scope = JSON.stringify(stable(clean)), key = `rusty-powertools.storage.${mod}.v1`;
+  const current = shared(key), transfers = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  if (p?.bare === true) {
+    const values = transfers[scope];
+    if (!values || typeof values !== "object" || Array.isArray(values)) return;
+    for (const [name, value] of Object.entries(values)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+    delete transfers[scope];
+    setShared(key, Object.keys(transfers).length ? transfers : null);
+    return;
+  }
+  if (transfers[scope]) return;
+  const values = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (name !== null) values[name] = localStorage.getItem(name);
+  }
+  if (Object.keys(values).length) setShared(key, { ...transfers, [scope]: values });
+}
+
 export default class GitPanel extends View {
   init(_props, cx) {
     // Opened by itself as a popup or a dialog: the menu, the name prompt, the question.
@@ -173,6 +200,7 @@ export default class GitPanel extends View {
       this.other.init(cx);
       return;
     }
+    transferRustyBareStorage(MOD, p);
     // Props { root, on } pin the folder shown, whatever has the focus: for a test window. Read
     // here and kept: after an `await`, `props()` and `localStorage` may answer for another
     // copy, the one that drew last.
@@ -183,7 +211,8 @@ export default class GitPanel extends View {
     this.tasks = [];
     this.cost = 0;
     this.paths = new Map();
-    this.view = (p?.view ?? localStorage.getItem("view")) === "refs" ? "refs" : "graph";
+    const view = p?.view ?? localStorage.getItem("view");
+    this.view = view === "work" || view === "refs" ? view : "graph";
     try { this.folded = JSON.parse(localStorage.getItem("folded") ?? "{}") ?? {}; } catch { this.folded = {}; }
     // Which repository is shown for a folder, when it is not the one the folder is in:
     // { folder's key: top folder }. And who writes commit messages.
@@ -230,6 +259,7 @@ export default class GitPanel extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "refresh") { this.checkWriters(cx); this.stale = true; this.refresh(cx); }
+        else if (c === "work") this.setView("work");
         else if (c === "fetch") this.ask({ op: "fetch" }, cx);
         else if (c === "pull") this.pull(cx);
         else if (c === "push") this.push(cx);
@@ -869,9 +899,12 @@ export default class GitPanel extends View {
       return;
     }
     // The palette can run from Refs, a selected commit or before a new check has drawn.
-    if (this.view !== "graph" || this.sel?.kind !== "work" || this.displayedWriter !== who.id) {
-      this.setView("graph");
-      this.pick({ kind: "work" });
+    const workVisible = this.view === "work" || (this.view === "graph" && this.sel?.kind === "work");
+    if (!workVisible || this.displayedWriter !== who.id) {
+      if (this.view !== "work") {
+        this.setView("graph");
+        this.pick({ kind: "work" });
+      }
       this.note = { text: `Click the sparkle or repeat the command to send the diff to ${who.label}.`, writer: true, at: Date.now() };
       return;
     }
@@ -1289,7 +1322,8 @@ export default class GitPanel extends View {
           .child(div().min_w(0).truncate().text_color(t.foreground).child(branch))
           .child(svg(CHROME("chevron-down")).size(10).flex_none())
           .when(Boolean(h?.gone), (x) => x.child(missingUpstreamBadge(t, h))))
-        .child(h_flex().flex_none().p(2).gap(2).rounded(8).bg(t.raised).child(tab("graph", "Graph")).child(tab("refs", "Refs")))))
+        .child(h_flex().flex_none().p(2).gap(2).rounded(8).bg(t.raised)
+          .child(tab("work", "Work")).child(tab("graph", "Graph")).child(tab("refs", "Refs")))))
       .when(Boolean(this.state), (e) => e.child(div().px(14).py(5).text_size(11.5).bg(t.blocked + "22").text_color(t.foreground).child(`${this.state} in progress: finish or abort it in a terminal. Actions wait until then.`)))
       .when(Boolean(note), (e) => e.child(h_flex().id("git-note").px(14).py(5).gap(8).items_start().text_size(11.5)
         .text_color(note.error ? t.ansi1 : t.muted)
@@ -1542,15 +1576,20 @@ export default class GitPanel extends View {
         : { icon: CHROME("plus"), tip: "Stage", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) },
     }));
     const more = (files) => (files.length > FILES ? [div().px(8).h(22).text_size(11).text_color(t.dim).child(`and ${files.length - FILES} more`)] : []);
+    const stashAll = () => this.button(t, "git-stash-all", ICON("stash"), "Stash all changes",
+      (cx) => this.ask({ op: "stash", expect: here }, cx), { label: "Stash all" });
     if (st.staged.length) {
-      rows.push(this.heading(t, `Staged · ${st.staged.length}`, [this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx))]));
+      rows.push(this.heading(t, `Staged · ${st.staged.length}`, [
+        this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx)),
+        stashAll(),
+      ]));
       rows.push(...list("staged", st.staged), ...more(st.staged));
     }
     if (st.unstaged.length) {
-      rows.push(this.heading(t, `${st.staged.length ? "Not staged" : "Changes"} · ${st.unstaged.length}`, [
-        this.button(t, "git-stash-all", ICON("stash"), "Stash all", (cx) => this.ask({ op: "stash", expect: here }, cx)),
-        this.button(t, "git-stage-all", CHROME("plus"), "Stage all", (cx) => this.ask({ op: "stage", expect: here }, cx)),
-      ]));
+      const actions = [];
+      if (!st.staged.length) actions.push(stashAll());
+      actions.push(this.button(t, "git-stage-all", CHROME("plus"), "Stage all", (cx) => this.ask({ op: "stage", expect: here }, cx)));
+      rows.push(this.heading(t, `${st.staged.length ? "Not staged" : "Changes"} · ${st.unstaged.length}`, actions));
       rows.push(...list("unstaged", st.unstaged), ...more(st.unstaged));
     }
     if (!total) rows.push(div().px(8).py(10).text_size(12).text_color(t.dim).child("Committed. Nothing else to commit."));
@@ -1740,10 +1779,10 @@ export default class GitPanel extends View {
       .child(this.head(t));
     if (!this.root) el.child(div().p(14).text_color(t.dim).child(this.error ?? (this.loading ? "Reading the repository…" : "No folder")));
     else el
-      .child(this.view === "refs" ? this.refs(t) : this.graph(t))
+      .child(this.view === "work" ? this.work(t) : this.view === "refs" ? this.refs(t) : this.graph(t))
       // Under the Refs list only for a stash, whose files the list can't show: a branch's
       // row says what its commit is, and the list has the panel's height for itself.
-      .when(this.view !== "refs" || this.sel?.kind === "stash", (e) => e
+      .when(this.view !== "work" && (this.view !== "refs" || this.sel?.kind === "stash"), (e) => e
         .child(div().flex_none().relative().h(lower).border_t(1).border_color(this.dragging ? t.accent : t.border)
           .child(this.detail(t))
           .child(this.splitter(t, lower))));

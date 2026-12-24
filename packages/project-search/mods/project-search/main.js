@@ -97,6 +97,33 @@ function inSheet() {
   return walk(layout(), false) === true;
 }
 
+// Keep saved search fields when the Rusty layout moves from an implicit sheet to `bare` props.
+// Herdr scopes localStorage by props, so the normalized props are the one-time transfer key.
+function transferRustyBareStorage(mod, p) {
+  if (typeof shared !== "function" || typeof setShared !== "function" || shared("layout") !== "rusty-powertools" || p?.overlay || p?.root || p?.tab || p?.keys || p?.menu || p?.confirm || p?.failure) return;
+  const clean = { ...(p ?? {}) };
+  delete clean.bare;
+  const stable = (value) => Array.isArray(value) ? value.map(stable)
+    : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])])) : value;
+  const scope = JSON.stringify(stable(clean)), key = `rusty-powertools.storage.${mod}.v1`;
+  const current = shared(key), transfers = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  if (p?.bare === true) {
+    const values = transfers[scope];
+    if (!values || typeof values !== "object" || Array.isArray(values)) return;
+    for (const [name, value] of Object.entries(values)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+    delete transfers[scope];
+    setShared(key, Object.keys(transfers).length ? transfers : null);
+    return;
+  }
+  if (transfers[scope]) return;
+  const values = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (name !== null) values[name] = localStorage.getItem(name);
+  }
+  if (Object.keys(values).length) setShared(key, { ...transfers, [scope]: values });
+}
+
 export default class ProjectSearch extends View {
   init(_props, cx) {
     const p = props();
@@ -109,6 +136,7 @@ export default class ProjectSearch extends View {
       this.other.init(cx);
       return;
     }
+    transferRustyBareStorage(MOD, p);
     // The copy that only listens for the key (see the header).
     if (p?.keys) {
       this.keysOnly = true;

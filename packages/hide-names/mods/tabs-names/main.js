@@ -565,6 +565,9 @@ export default class Tabs extends View {
         .when(panelIcons && editor, el => el.child(toolButton("toggle-editor", "Editor", "mods/workspace-chrome/square-pen.svg", editorOpen,
           () => this.editorAction(selected, "toggle-editor"), editorOpen ? "Close this tab’s file editor" : "Open this tab’s file editor").mr(EDITOR_GAP)))
         .when(panelIcons && !rustyShell, el => el.children(buttons.map(panelButton)))
+        .when(rustyShell && panel?.hidden, el => el.child(button("show-right-panel",
+          svg("mods/rusty-panel-rail/panel-right.svg").size(15), "Show right panel",
+          () => run("layout.show", { id: "panel" }))))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

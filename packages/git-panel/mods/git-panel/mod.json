@@ -3,6 +3,12 @@
   "title": "Git Panel",
   "palette": [
     {
+      "title": "Git: Work",
+      "command": "git-panel.work",
+      "group": "Git",
+      "words": "changes commit working tree"
+    },
+    {
       "title": "Git: Switch Branch",
       "command": "git-panel.branches",
       "group": "Git",

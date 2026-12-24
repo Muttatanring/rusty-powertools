@@ -51,14 +51,17 @@ export default class SheetSide extends View {
     const hasLights = mac && !window()?.fullscreen;
     if (narrow) {
       // The bottom expand button stays clear of the native title bar at any zoom.
-      const rail = h_flex().size_full().justify_center();
+      const rail = h_flex().size_full().justify_center().border_b(1).border_color(t.border);
       return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(toggle);
     }
 
-    // The window buttons take this row's left side, so the search field sits under them.
     // pt(11): the row's middle meets the tab labels' (46 - 35/2), one line across the top.
-    // names: no "Search or run" field, on any platform: the toggle alone, at the right.
-    return h_flex().size_full().pt(11).pr(8).items_center().justify_end().child(toggle);
+    return h_flex().size_full().pt(11).pl(10).pr(8).gap(8).items_center()
+      .border_b(1).border_color(t.border)
+      .child(h_flex().flex_1().min_w(0).gap(8).items_center()
+        .child(image("frame/welcome/herdr.png").size(17).rounded(4).flex_none())
+        .child(div().min_w(0).truncate().text_size(13).font_medium().text_color(t.foreground).child("Herdr")))
+      .child(toggle);
   }
 
   // "Agents 12": the window has no status row to count them. Grouped by space, no
