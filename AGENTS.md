@@ -29,6 +29,7 @@ The mod sources are under `packages/<feature>/mods/<name>/`. Herdr reads real co
 | `git-diff` | The diff pane beside the terminals, opened by the Git panel. Not a clone | `docs/agents/git-diff.md` |
 | `pane-menu` | A clone of Herdr's terminal right-click menu with Equalize panes | `docs/agents/pane-menu.md` |
 | `back-and-forward` | History of spaces, tabs, focused panes and side panels, kept between restarts, adapted from PostHog’s mod | `docs/agents/back-forward.md` |
+| `rusty-panel-rail` | A visual rail for the Rusty PowerTools layout that selects existing Power Tools panels | `docs/agents/rusty-panel-rail.md` |
 | `powertools-settings` | The preferences dialog for features, External Apps, Quick Actions, Agent Usage and tab labels | `docs/agents/powertools-settings.md` |
 | `quick-actions` | A picker for saved project commands from the Quick Actions gallery mod | `docs/agents/quick-actions.md` |
 | `spotify-mini` | Local Spotify playback, Like, and private pinned playlists on macOS | `docs/agents/spotify-mini.md` |
