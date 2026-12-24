@@ -390,6 +390,15 @@
       ]
     },
     {
+      "id": "sidebar-workspace-gap",
+      "type": "row",
+      "hidden": false,
+      "size": {
+        "px": 16
+      },
+      "children": []
+    },
+    {
       "id": "main-area",
       "type": "column",
       "children": [
@@ -439,14 +448,6 @@
           "id": "work-body",
           "type": "row",
           "children": [
-            {
-              "id": "sheet-left-margin",
-              "type": "row",
-              "size": {
-                "px": 16
-              },
-              "children": []
-            },
             {
               "id": "sheet",
               "type": "row",
