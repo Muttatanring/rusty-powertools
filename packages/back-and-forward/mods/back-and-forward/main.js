@@ -11,9 +11,6 @@ import * as H from "./history.js";
 
 const ROW_HEIGHT = 28;
 const STORE = "history";
-// The tab bar puts back each space's own panel on the render after a space switch; the
-// step's panel has to land after that, or the tab bar's restore replaces it.
-const PANEL_AFTER_MS = 300;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -29,6 +26,18 @@ function panelNow() {
   const root = layout(), panel = find(root, "panel"), body = find(panel, "panel-body");
   if (!panel || !body) return undefined;
   return panel.hidden ? null : body.active ?? null;
+}
+
+function selectPanel(want) {
+  const root = layout(), panel = find(root, "panel"), body = find(panel, "panel-body");
+  if (!panel || !body) return;
+  if (want === null) {
+    if (!panel.hidden) run("layout.hide", { id: "panel" });
+  }
+  else if (typeof want === "string" && find(body, want)) {
+    if (body.active !== want) run("layout.select", { stack: "panel-body", child: want });
+    if (panel.hidden) run("layout.show", { id: "panel" });
+  }
 }
 
 export default class BackForward extends View {
@@ -57,22 +66,15 @@ export default class BackForward extends View {
     const target = H.start(this.history, direction, spaces(), Date.now());
     if (!target) return;
     const { space, tab, pane, panel } = target;
-    if (focused()?.space !== space) run("space.select", { id: space });
+    const switching = focused()?.space !== space;
+    const panels = shared("rusty.spacePanels");
+    const hasSavedPanel = switching && panels && typeof panels === "object" && !Array.isArray(panels) && space in panels;
+    const want = hasSavedPanel ? panels[space] : panel;
+    if (typeof want === "string") selectPanel(want);
+    if (switching) run("space.select", { id: space });
     run("tab.select", { id: tab });
     if (pane && panes().some((p) => p.tab === tab && p.pane === pane)) run("pane.focus", { pane });
-    if (panel !== undefined) cx.timer.after(PANEL_AFTER_MS, () => this.showPanel(tab, panel));
-  }
-
-  // Puts back the panel a step was left with, unless you have moved on or it is no longer there.
-  showPanel(tab, want) {
-    if (focused()?.tab !== tab) return;
-    const now = panelNow();
-    if (now === undefined || now === want) return;
-    if (want === null) run("layout.hide", { id: "panel" });
-    else if (find(find(layout(), "panel-body"), want)) {
-      run("layout.select", { stack: "panel-body", child: want });
-      run("layout.show", { id: "panel" });
-    }
+    if (want === null) selectPanel(null);
   }
 
   mouseHistory(e, cx) {
@@ -95,7 +97,13 @@ export default class BackForward extends View {
         .tooltip(machine ? `${name} · ${machine}` : name)
         .on_click(() => {
           closeOverlay(this.menu.overlay);
-          if (spaces().some((s) => s.id === space.id && !s.active)) run("space.select", { id: space.id });
+          if (spaces().some((s) => s.id === space.id && !s.active)) {
+            const panels = shared("rusty.spacePanels");
+            const want = panels && typeof panels === "object" && !Array.isArray(panels) && space.id in panels ? panels[space.id] : null;
+            if (typeof want === "string") selectPanel(want);
+            run("space.select", { id: space.id });
+            if (want === null) selectPanel(null);
+          }
         })
         .child(div().size(14).flex_none().when(space.active, (el) =>
           el.child(svg("mods/workspace-chrome/check.svg").size(14).text_color(t.accent))))

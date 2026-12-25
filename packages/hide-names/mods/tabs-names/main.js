@@ -49,12 +49,22 @@ function shownPanel(panel, body) {
   return panel && !panel.hidden ? body?.active ?? null : null;
 }
 
-function savedPanels() {
+function localPanels() {
   try {
     const panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
     if (panels && typeof panels === "object" && !Array.isArray(panels)) return panels;
   } catch {}
   return {};
+}
+
+function savedPanels() {
+  const local = localPanels(), current = shared("rusty.spacePanels");
+  return current && typeof current === "object" && !Array.isArray(current) ? { ...local, ...current } : local;
+}
+
+function samePanels(a, b) {
+  const left = Object.keys(a), right = Object.keys(b);
+  return left.length === right.length && left.every((key) => Object.prototype.hasOwnProperty.call(b, key) && a[key] === b[key]);
 }
 
 // names: Editor toggles a pane and sits apart from the panel buttons.
@@ -75,6 +85,7 @@ export default class Tabs extends View {
       this.menu.focus.focus();
       return;
     }
+    if (!checking()) setShared("rusty.spacePanels", savedPanels());
     this.pressed = null;
     // names: the tab held, for the drag's feedback: { id, x, y } where it was pressed (window px);
     // `moving` once the pointer left that spot; `gap`, where it would land (0: before the first
@@ -156,9 +167,14 @@ export default class Tabs extends View {
   }
 
   savePanel(space, value) {
+    if (checking()) return;
+    const local = localPanels();
     const panels = savedPanels();
-    if (checking() || panels[space] === value) return;
-    localStorage.setItem("panels", JSON.stringify({ ...panels, [space]: value }));
+    const next = { ...panels, [space]: value };
+    const current = shared("rusty.spacePanels");
+    const live = current && typeof current === "object" && !Array.isArray(current) ? current : {};
+    if (!samePanels(local, next)) localStorage.setItem("panels", JSON.stringify(next));
+    if (!samePanels(live, next)) setShared("rusty.spacePanels", next);
   }
 
   // names: back-and-forward puts a step's panel back 300 ms after its space switch; the 1 s
@@ -304,6 +320,12 @@ export default class Tabs extends View {
     if (!space || !panel) return;
     const now = shownPanel(panel, body);
     const stored = savedPanels()[space.id];
+    if (this.pending && shared("rusty.spacePanels")?.[space.id] === now) {
+      this.space = space.id;
+      this.pending = null;
+      this.savePanel(space.id, now);
+      return;
+    }
     if (space.id !== this.space) {
       const switching = this.space !== undefined;
       this.space = space.id;
@@ -567,7 +589,7 @@ export default class Tabs extends View {
         .when(panelIcons && !rustyShell, el => el.children(buttons.map(panelButton)))
         .when(rustyShell && panel?.hidden, el => el.child(button("show-right-panel",
           svg("mods/rusty-panel-rail/panel-right.svg").size(15), "Show right panel",
-          () => run("layout.show", { id: "panel" }))))
+          (_e, cx) => this.choosePanel(space, body?.active ?? "files", cx))))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { layout, props, run, theme } from "herdr";
+import { layout, props, run, theme, spaces, shared, setShared } from "herdr";
 
 const ITEMS = [
   { child: "files", icon: "folder", label: "Files" },
@@ -18,6 +18,15 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
+}
+
+function rememberPanel(value) {
+  const id = spaces().find((space) => space.active)?.id;
+  if (!id) return;
+  const current = shared("rusty.spacePanels");
+  const next = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  next[id] = value;
+  setShared("rusty.spacePanels", next);
 }
 
 export default class RustyPanelRail extends View {
@@ -43,7 +52,10 @@ export default class RustyPanelRail extends View {
         .items_center().justify_center()
         .cursor_pointer().text_color(on ? t.foreground : t.muted).hover((s) => s.text_color(t.foreground))
         .tooltip(item.label)
-        .on_click(() => run("layout.select", { stack: "panel-body", child: item.child }))
+        .on_click(() => {
+          rememberPanel(item.child);
+          run("layout.select", { stack: "panel-body", child: item.child });
+        })
         .when(on && !horizontal, (el) => el.child(div().absolute().left(0).top(10).bottom(10).w(2).rounded(1).bg(t.accent)))
         .child(h_flex().size(30).items_center().justify_center().rounded(7).when(on, (el) => el.bg(t.selected))
           .child(svg(`mods/rusty-panel-rail/${item.icon}.svg`).size(horizontal ? 16 : 17)));
@@ -59,7 +71,10 @@ export default class RustyPanelRail extends View {
       .child(div().flex_1())
       .child(h_flex().id("rusty-panel-close").w_full().h(36).items_center().justify_center().cursor_pointer()
         .text_color(t.muted).hover((s) => s.text_color(t.foreground)).tooltip("Hide panel")
-        .on_click(() => run("layout.toggle", { id: "panel" }))
+        .on_click(() => {
+          rememberPanel(null);
+          run("layout.hide", { id: "panel" });
+        })
         .child(svg("mods/rusty-panel-rail/panel-right.svg").size(16)));
   }
 }

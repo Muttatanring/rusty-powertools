@@ -17,7 +17,7 @@ import AgentMenu, { openAgentMenu } from "./agent-menu.js";
 import { byAttention, nextAttention, agentAction } from "./attention.js";
 import { KEY as UNREAD, marks, toggle } from "./unread.js";
 import { settleUnread } from "./unread-state.mjs";
-import { RANK, kidStatus, tree, icon, status, labelsOf, nameUnder, helperChoices, saveHelperChoices, helpersOf, agentRow, subRow } from "./agent-row.js";
+import { RANK, kidStatus, tree, icon, status, labelsOf, nameUnder, helperChoices, saveHelperChoices, helpersOf, focusPaneWithPanelSync, agentRow, subRow } from "./agent-row.js";
 import * as pins from "./agent-pins.js";
 import * as alias from "./alias.js";
 import { TaskReader, TaskView } from "./tasks.js";
@@ -350,7 +350,7 @@ export default class Agents extends View {
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .tooltip(where)
-          .on_click(() => run("pane.focus", { pane: a.pane }))
+          .on_click(() => focusPaneWithPanelSync(a.pane))
           .on_mouse_down("right", () => this.menu(a))
           .child(h_flex().flex_1().min_w(0).justify_end()
             .child(icon(a.program, 15, t.foreground) ?? div().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1))))

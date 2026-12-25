@@ -127,7 +127,7 @@ function mod({ focus, panel = { hidden: false, active: "files" }, store = new Ma
   const layoutTree = () => ({ id: "root", children: [{ id: "panel", hidden: panel.hidden, children: [
     { id: "panel-body", active: panel.active, children: [{ id: "files" }, { id: "changes" }, { id: "search" }] }] }] });
   const host = {
-    H, alias: {}, checking: () => false, focused: () => focus(), layout: layoutTree, spaces: () => ALL,
+    H, alias: {}, checking: () => false, focused: () => focus(), layout: layoutTree, spaces: () => ALL, shared: () => undefined,
     panes: () => [{ tab: "a1", pane: "left" }, { tab: "a1", pane: "right" }, { tab: "b1", pane: "b1-p" }],
     // The mod runs in its own realm: copy its arguments into this one to compare them.
     run: (command, args) => commands.push([command, JSON.parse(JSON.stringify(args))]), props: () => null, nextCommand: () => new Promise(() => {}),
@@ -139,7 +139,7 @@ function mod({ focus, panel = { hidden: false, active: "files" }, store = new Ma
   return { m, cx, commands, timers, store, panel };
 }
 
-test("a step selects the space, tab and saved pane, then puts back the panel after the tab bar", () => {
+test("an open destination panel is selected before the space, tab and pane", () => {
   let where = at("a", "a1", "left");
   const t = mod({ focus: () => where });
   H.follow(t.m.history, where, "changes", 0);
@@ -147,24 +147,22 @@ test("a step selects the space, tab and saved pane, then puts back the panel aft
   where = at("b", "b1");
   t.m.go(-1, t.cx);
   assert.deepEqual(t.commands, [
+    ["layout.select", { stack: "panel-body", child: "changes" }],
     ["space.select", { id: "a" }], ["tab.select", { id: "a1" }], ["pane.focus", { pane: "left" }]]);
-  assert.equal(t.timers[0][0], 300);
-  where = at("a", "a1", "left");
-  t.commands.length = 0;
-  t.timers[0][1]();
-  assert.deepEqual(t.commands, [["layout.select", { stack: "panel-body", child: "changes" }], ["layout.show", { id: "panel" }]]);
+  assert.equal(t.timers.length, 0);
 });
 
-test("the panel stays as it is when you have already moved on", () => {
+test("a closed destination panel is hidden after the space, tab and pane change", () => {
   let where = at("a", "a1", "left");
   const t = mod({ focus: () => where });
   H.follow(t.m.history, where, null, 0);
   H.follow(t.m.history, at("b", "b1"), "files", 5000);
-  t.m.go(-1, t.cx);
   where = at("b", "b1");
-  t.commands.length = 0;
-  t.timers[0][1]();
-  assert.deepEqual(t.commands, []);
+  t.m.go(-1, t.cx);
+  assert.deepEqual(t.commands, [
+    ["space.select", { id: "a" }], ["tab.select", { id: "a1" }], ["pane.focus", { pane: "left" }],
+    ["layout.hide", { id: "panel" }]]);
+  assert.equal(t.timers.length, 0);
 });
 
 test("the history is kept and a new copy reads it back", () => {

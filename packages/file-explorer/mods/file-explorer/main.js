@@ -145,6 +145,19 @@ function location() {
 const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
 
+function filesPanelShown() {
+  const find = (node, id) => {
+    if (node?.id === id) return node;
+    for (const child of node?.children ?? []) {
+      const found = find(child, id);
+      if (found) return found;
+    }
+    return null;
+  };
+  const panel = find(layout(), "panel"), body = find(panel, "panel-body");
+  return Boolean(panel && !panel.hidden && body?.active === "files");
+}
+
 async function directory(path, on) {
   const windowsDirectory = async () => {
     // Windows PowerShell otherwise uses the console code page; exec decodes UTF-8.
@@ -1128,8 +1141,26 @@ export default class Files extends View {
 
   render(cx) {
     if (this.other) return this.other.render(cx);
-    if (key() !== this.context?.key) this.refresh(cx);
-    else this.refreshIfDue(cx);
+    const currentKey = key();
+    if (currentKey === this.context?.key) {
+      this.contextRefresh = null;
+      this.refreshIfDue(cx);
+    } else {
+      if (props()?.overlay || checking()) this.refresh(cx);
+      else if (filesPanelShown() && this.contextRefresh?.key !== currentKey) {
+        const activeSpace = spaces().find((s) => s.active)?.id;
+        const want = shared("rusty.spacePanels")?.[activeSpace];
+        const pending = this.contextRefresh = { key: currentKey };
+        cx.spawn(async cx => {
+          if (this.contextRefresh !== pending) return;
+          await cx.sleep(want === "files" ? 0 : 70);
+          if (this.contextRefresh !== pending) return;
+          this.contextRefresh = null;
+          if (!filesPanelShown() || key() === this.context?.key) return;
+          this.refresh(cx);
+        });
+      }
+    }
     if (!props()?.overlay && !checking()) this.publishFolder();
     // A menu or a dialog left something to do. Taken in a task: only one copy gets it.
     // Waits one step first, in its own scope and outside the draw: act() notifies. A second render

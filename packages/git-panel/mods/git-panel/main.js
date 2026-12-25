@@ -1742,7 +1742,20 @@ export default class GitPanel extends View {
     this.pending = {};
     const shown = this.shows();
     if (keysMoved()) this.after(cx, async (cx) => bindCommit(cx));
-    if (shown && this.key() !== this.context) this.after(cx, async (cx) => { if (this.key() !== this.context) this.refresh(cx); });
+    const currentKey = this.key();
+    if (currentKey === this.context) this.contextRefresh = null;
+    else if (shown && this.contextRefresh?.key !== currentKey) {
+      const activeSpace = spaces().find((s) => s.active)?.id;
+      const want = shared("rusty.spacePanels")?.[activeSpace];
+      const pending = this.contextRefresh = { key: currentKey };
+      this.after(cx, async (cx) => {
+        if (want !== "changes") await cx.sleep(70);
+        if (this.contextRefresh !== pending) return;
+        this.contextRefresh = null;
+        if (!this.shows() || this.key() === this.context) return;
+        this.refresh(cx);
+      });
+    }
     const index = shown && shared("git-panel.index-changed");
     if (index && index.at !== this.indexChange && index.root === this.root && (index.on ?? null) === this.on) {
       this.indexChange = index.at;

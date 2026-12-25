@@ -11,13 +11,57 @@
 
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { run, shared, setShared, layoutOptions } from "herdr";
+import { panes, spaces, layout, run, shared, setShared, layoutOptions } from "herdr";
 import { toggle as toggleUnread } from "./unread.js";
 import * as pins from "./agent-pins.js";
 import * as alias from "./alias.js";
 
 export const HELPERS = "agents.helpersFolded";
 export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function focusPaneWithPanelSync(paneId) {
+  const pane = panes().find((item) => item.pane === paneId);
+  if (!pane) {
+    run("pane.focus", { pane: paneId });
+    return;
+  }
+  const allSpaces = spaces();
+  const owner = allSpaces.find((space) => space.tabs?.some((tab) => tab.id === pane.tab));
+  if (!owner || owner.id === allSpaces.find((space) => space.active)?.id) {
+    run("pane.focus", { pane: paneId });
+    return;
+  }
+  const map = shared("rusty.spacePanels");
+  if (!map || typeof map !== "object" || Array.isArray(map)) {
+    run("pane.focus", { pane: paneId });
+    return;
+  }
+  const root = layout(), panel = find(root, "panel"), body = find(panel, "panel-body");
+  if (!panel || !body) {
+    run("pane.focus", { pane: paneId });
+    return;
+  }
+  const want = owner.id in map ? map[owner.id] : null;
+  if (want === null && !panel.hidden) {
+    run("pane.focus", { pane: paneId });
+    run("layout.hide", { id: "panel" });
+    return;
+  }
+  if (typeof want === "string" && find(body, want)) {
+    if (body.active !== want) run("layout.select", { stack: "panel-body", child: want });
+    if (panel.hidden) run("layout.show", { id: "panel" });
+  }
+  run("pane.focus", { pane: paneId });
+}
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
 // after it ("✦  Working", "⠋ - Thinking"), and Codex's blinking "[ ! ] " / "[ . ] " mark.
@@ -263,7 +307,7 @@ export function agentRow(t, a, o) {
       else if (hovered) setHovered(null);
       cx.notify();
     })
-    .on_click(() => run("pane.focus", { pane: a.pane }))
+    .on_click(() => focusPaneWithPanelSync(a.pane))
     .on_mouse_down("right", () => onMenu(a))
     // The icon folds the helpers too, unless one needs you.
     .when(Boolean(pic), (el) => el.child(div().id(`agent-fold-${a.address}`).flex_none()

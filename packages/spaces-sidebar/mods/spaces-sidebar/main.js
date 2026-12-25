@@ -64,6 +64,24 @@ function find(node, id) {
   return null;
 }
 
+function selectSpace(id) {
+  const map = shared("rusty.spacePanels"), root = layout();
+  const panel = find(root, "panel"), body = find(panel, "panel-body");
+  if (map && typeof map === "object" && panel) {
+    const want = id in map ? map[id] : null;
+    if (want === null && !panel.hidden) {
+      run("space.select", { id });
+      run("layout.hide", { id: "panel" });
+      return;
+    }
+    if (typeof want === "string" && find(body, want)) {
+      if (body.active !== want) run("layout.select", { stack: "panel-body", child: want });
+      if (panel.hidden) run("layout.show", { id: "panel" });
+    }
+  }
+  run("space.select", { id });
+}
+
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
 
@@ -1371,7 +1389,7 @@ export default class Spaces extends View {
         const upper = (e.local_position?.y ?? 0) < (e.bounds?.height ?? 0) / 2;
         this.aimAt(w, at, at.first && upper ? "before" : "after", cx);
       })
-      .on_mouse_up("left", (_e, cx) => this.release(cx, (d) => { if (d.row === w.id) run("space.select", { id: w.id }); }))
+      .on_mouse_up("left", (_e, cx) => this.release(cx, (d) => { if (d.row === w.id) selectSpace(w.id); }))
       .on_mouse_down("right", () => this.menu("space", { id: w.id, git: g ? (g.linked ? "linked" : "main") : null, nested: Boolean(tree), kids: tree ? [] : at.kids, open: this.project(w, g), stacks: own.map((s) => ({ ...s, acting: this.acting[s.id] ?? null })), on: w.machine ?? null, local: !w.machine }))
       .child(
         h_flex()
@@ -1545,7 +1563,7 @@ export default class Spaces extends View {
       .items_center()
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click(() => run("space.select", { id: w.id }))
+      .on_click(() => selectSpace(w.id))
       .tooltip(label)
       .child(icon ? spaceTile(icon, fill)
         : letters ? div().size(18).flex_none().child(letterMark(label, fill))
