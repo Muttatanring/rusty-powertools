@@ -138,14 +138,11 @@ def local_editor_transform(home):
 
 
 def ensure_skillshare_bare(home, dry_run=False):
-    """Keep the locally installed Skillshare panel bare when embedded in PowerTools."""
+    """Keep the locally installed Skillshare panel bare and idle while hidden."""
     target = home / "mods" / "skillshare" / "main.js"
     if not target.is_file():
         return []
     original = target.read_bytes()
-    if b"blockProps()?.bare === true" in original:
-        return []
-
     try:
         text = original.decode("utf-8")
     except UnicodeDecodeError:
@@ -154,60 +151,90 @@ def ensure_skillshare_bare(home, dry_run=False):
         return ["bare patch not applied: main.js is not UTF-8"]
 
     newline = "\r\n" if "\r\n" in text else "\n"
-    patches = [
-        (
-            newline.join((
-                '    if (this.role === "toggle") return toggle(blockProps()?.side);',
-                '    if (this.role !== "panel") return this.renderDialog(cx);',
-                "    const t = theme();",
-            )) + newline,
-            newline.join((
-                '    if (this.role === "toggle") return toggle(blockProps()?.side);',
-                '    if (this.role !== "panel") return this.renderDialog(cx);',
-                "    const t = theme();",
-                "    const bare = blockProps()?.bare === true;",
-            )) + newline,
-        ),
-        (
-            newline.join((
-                "    const node = find(layout(), PANEL);",
-                "    const shownNow = !node?.hidden;",
-            )),
-            newline.join((
-                "    const node = find(layout(), PANEL);",
-                '    const panel = find(layout(), "panel");',
-                '    const body = find(layout(), "panel-body");',
-                "    const shownNow = bare",
-                '      ? (panel && body ? !panel.hidden && body.active === "skillshare" : !node?.hidden)',
-                "      : !node?.hidden;",
-            )),
-        ),
-        (
-            newline.join((
-                '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).rounded(10).overflow_hidden()',
-                "      .bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(S().body)",
-            )),
-            newline.join((
-                '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).overflow_hidden()',
-                "      .when(!bare, (el) => el.rounded(10).border_1().border_color(t.border))",
-                "      .bg(t.background).text_color(t.foreground).text_size(S().body)",
-            )),
-        ),
-        (
-            "        .when(Boolean(node), (el) => el.child(h_flex().id(\"close\")",
-            "        .when(!bare && Boolean(node), (el) => el.child(h_flex().id(\"close\")",
-        ),
-    ]
-    if any(text.count(before) != 1 for before, _after in patches):
-        print(f"warning: could not apply Skillshare bare patch to {target}: upstream patterns changed; file left untouched",
-              file=sys.stderr)
+    patched = text
+    def replace_one(before, after, label):
+        nonlocal patched
+        if patched.count(after) == 1:
+            return True
+        if patched.count(before) != 1:
+            print(f"warning: could not apply Skillshare bare patch to {target}: {label} pattern changed; file left untouched",
+                  file=sys.stderr)
+            return False
+        patched = patched.replace(before, after, 1)
+        return True
+
+    declaration_before = newline.join((
+        '    if (this.role === "toggle") return toggle(blockProps()?.side);',
+        '    if (this.role !== "panel") return this.renderDialog(cx);',
+        "    const t = theme();",
+    ))
+    declaration_after = declaration_before + newline + "    const bare = blockProps()?.bare === true;"
+    if not replace_one(declaration_before, declaration_after, "bare declaration"):
         return ["bare patch not applied: upstream patterns changed"]
 
-    patched = text
-    for before, after in patches:
-        patched = patched.replace(before, after, 1)
+    shown_before = newline.join((
+        "    const node = find(layout(), PANEL);",
+        "    const shownNow = !node?.hidden;",
+    ))
+    shown_after = newline.join((
+        "    const node = find(layout(), PANEL);",
+        '    const panel = find(layout(), "panel");',
+        '    const body = find(layout(), "panel-body");',
+        "    const shownNow = bare",
+        '      ? (panel && body ? !panel.hidden && body.active === "skillshare" : !node?.hidden)',
+        "      : !node?.hidden;",
+    ))
+    if not replace_one(shown_before, shown_after, "shown-state"):
+        return ["bare patch not applied: upstream patterns changed"]
+
+    root_before = newline.join((
+        '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).rounded(10).overflow_hidden()',
+        "      .bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(S().body)",
+    ))
+    root_after = newline.join((
+        '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).overflow_hidden()',
+        "      .when(!bare, (el) => el.rounded(10).border_1().border_color(t.border))",
+        "      .bg(t.background).text_color(t.foreground).text_size(S().body)",
+    ))
+    if not replace_one(root_before, root_after, "bare container"):
+        return ["bare patch not applied: upstream patterns changed"]
+    if not replace_one(
+        '        .when(Boolean(node), (el) => el.child(h_flex().id("close")',
+        '        .when(!bare && Boolean(node), (el) => el.child(h_flex().id("close")',
+        "bare close button",
+    ):
+        return ["bare patch not applied: upstream patterns changed"]
+
+    hidden_before = "    const hidden = () => Boolean(find(layout(), PANEL)?.hidden);"
+    hidden_after = newline.join((
+        "    const hidden = () => {",
+        "      const bare = blockProps()?.bare === true;",
+        "      if (!bare) return Boolean(find(layout(), PANEL)?.hidden);",
+        '      const panel = find(layout(), "panel"), body = find(panel, "panel-body");',
+        '      return Boolean(!panel || panel.hidden || body?.active !== "skillshare");',
+        "    };",
+    ))
+    if not replace_one(hidden_before, hidden_after, "hidden-panel check"):
+        return ["bare patch not applied: upstream patterns changed"]
+
+    ctx_line = '    const ctx = this.context(), key = ctx ? `${ctx.on}|${ctx.folder}|${ctx.spaceFolder}` : null;'
+    if patched.count(ctx_line) != 1 or patched.count(shown_after) != 1:
+        print(f"warning: could not apply Skillshare bare patch to {target}: render context pattern changed; file left untouched",
+              file=sys.stderr)
+        return ["bare patch not applied: upstream patterns changed"]
+    if f"{ctx_line}{newline}{shown_after}" not in patched:
+        patched = patched.replace(newline + shown_after, "", 1)
+        patched = patched.replace(ctx_line, ctx_line + newline + shown_after, 1)
+
+    refresh_before = "      if (ctx) later(cx, (cx) => this.refresh(cx, false));"
+    refresh_after = "      if (ctx && shownNow) later(cx, (cx) => this.refresh(cx, false));"
+    if not replace_one(refresh_before, refresh_after, "context refresh guard"):
+        return ["bare patch not applied: upstream patterns changed"]
+
+    if patched == text:
+        return []
     if dry_run:
-        return ["would apply local bare embedding patch"]
+        return ["would apply local bare/panel-visibility patch"]
 
     stage = None
     try:

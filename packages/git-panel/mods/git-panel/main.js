@@ -1081,6 +1081,26 @@ export default class GitPanel extends View {
     this.view = view;
     this.hot = null;
     this.remember("view", view);
+    if (view === "work" && this.root) {
+      let tabKey = null, existing = null;
+      const space = spaces().find((x) => x.active);
+      if (shared("layout") === "rusty-powertools") {
+        if (space) {
+          const spaceTabs = new Set((space.tabs ?? []).map((tab) => tab.id));
+          existing = panes().find((pane) => spaceTabs.has(pane.tab) && pane.mod === DIFF) ?? null;
+          tabKey = `space:${space.id}`;
+        }
+      } else {
+        const f = focused();
+        tabKey = f?.tab ?? space?.tabs?.find((tab) => tab.active)?.id ?? null;
+        if (tabKey) existing = panes().find((pane) => pane.tab === tabKey && pane.mod === DIFF) ?? null;
+      }
+      if (existing && tabKey) {
+        setShared(`${DIFF}.open`, {
+          tab: tabKey, root: this.root, on: this.on ?? null, source: { kind: "work" }, at: Date.now(),
+        });
+      }
+    }
   }
 
   fold(name) {
