@@ -20,7 +20,7 @@ LAYOUT = Path("layouts/herdr-powertools.json")
 HOOK = "post-sync"
 LOCAL_EDITOR = "powertools-file-editor"
 EDITOR_CLIENTS = {
-    "tabs-names", "git-panel", "file-explorer", "project-search", "go-to-file", "git-diff", "editor-links",
+    "tabs-names", "git-panel", "file-explorer", "project-search", "go-to-file", "git-diff", "editor-links", "pane-names",
 }
 EDITOR_REF = re.compile(rb"(?<!powertools-)file-editor")
 

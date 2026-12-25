@@ -13,8 +13,8 @@
 // the Back and Forward commands.
 
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { panes, focused, props, run, theme, home, layout, shared, spaces } from "herdr";
+import { h_flex, v_flex } from "gpui-base";
+import { panes, focused, props, run, theme, home, layout, shared, spaces, openOverlay, closeOverlay } from "herdr";
 // names: a made-up folder, branch and name while shared `names.hidden` is on.
 import * as alias from "./alias.js";
 
@@ -69,11 +69,21 @@ function programInk(theme, background) {
 function splitPane(pane, direction) {
   const target = panes().find(p => p.pane === pane);
   if (!target?.mod) return run("pane.split", { direction, pane });
-  const space = spaces().find(s => s.active);
-  const spaceTabs = new Set((space?.tabs ?? []).map(t => t.id));
-  const folder = panes().find(p => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space?.folder;
+  if (target.mod === "file-editor") {
+    if (focused()?.pane !== pane) run("pane.focus", { pane });
+    return run(direction === "down" ? "file-editor.split-down" : "file-editor.split-right");
+  }
+  const folder = projectFolder(pane);
   if (focused()?.pane !== pane) run("pane.focus", { pane });
   return run("terminal.open", { place: direction, ...(folder ? { folder } : {}) });
+}
+
+function projectFolder(pane) {
+  const target = panes().find(p => p.pane === pane);
+  if (target?.terminal && target.cwd) return target.cwd;
+  const space = spaces().find(s => s.active);
+  const spaceTabs = new Set((space?.tabs ?? []).map(t => t.id));
+  return panes().find(p => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space?.folder;
 }
 
 // names: the Power Tools layout opts its terminal frames into workspace history.
@@ -103,6 +113,12 @@ export default class Pane extends View {
       .rounded(4)
       .text_color(t.dim)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .when(command === "pane.split", el => el.tooltip(`${args.direction === "down" ? "Split down" : "Split right"} · Right-click for options`)
+        .on_mouse_down("right", (e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "pane-names", kind: "popup", at: e.position, width: 200,
+            props: { splitMenu: { pane: args.pane, direction: args.direction } } });
+        }))
       .on_click((_e, cx) => {
         cx.stop_propagation();
         if (command === "pane.split") splitPane(args.pane, args.direction);
@@ -111,8 +127,42 @@ export default class Pane extends View {
       .child(svg(`mods/pane-names/${icon}.svg`).size(14));
   }
 
+  splitMenu(menu) {
+    const t = theme();
+    const pane = menu.splitMenu.pane, direction = menu.splitMenu.direction === "down" ? "down" : "right";
+    const title = direction === "down" ? "Split down with…" : "Split right with…";
+    const actions = [
+      { label: "Shell" },
+      { label: "Codex", argv: ["codex"] },
+      { label: "Antigravity (agy)", argv: ["agy"] },
+      { label: "Editor", mod: "file-editor" },
+      { label: "Diff", mod: "git-diff" },
+    ];
+    const row = (action, index) => h_flex().id(`pane-split-option-${index}`).h(31).px(8).rounded(7).items_center()
+      .text_color(t.foreground).hover(s => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        closeOverlay(menu.overlay);
+        const target = panes().find(p => p.pane === pane);
+        if (!target) return;
+        if (action.mod) {
+          run("pane.split", { pane, direction, mod: action.mod, props: { tab: target.tab } });
+          return;
+        }
+        if (focused()?.pane !== pane) run("pane.focus", { pane });
+        const folder = projectFolder(pane);
+        run("terminal.open", { ...(action.argv ? { argv: action.argv } : {}), place: direction, ...(folder ? { folder } : {}) });
+      })
+      .child(div().flex_1().child(action.label));
+    return v_flex().id("pane-split-menu").w_full().min_h(0).p(5).gap(2).bg(t.popover).text_size(12.8)
+      .child(div().px(8).h(28).flex().items_center().text_color(t.muted).child(title))
+      .children(actions.map(row));
+  }
+
   render() {
-    const pane = props()?.pane;
+    const current = props() ?? {};
+    if (current.splitMenu) return this.splitMenu(current);
+    const pane = current.pane;
     // names: the opt-in for the side-button target.
     const terminalHistory = props()?.terminalHistory === true;
     const all = panes();
