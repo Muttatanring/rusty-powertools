@@ -52,11 +52,11 @@ export default class SheetSide extends View {
     if (narrow) {
       // The bottom expand button stays clear of the native title bar at any zoom.
       const rail = h_flex().size_full().justify_center().border_b(1).border_color(t.border);
-      return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(toggle);
+      return hasLights && window()?.titlebar === "none" ? rail : rail.when(mac, el => el.pt(11)).items_center().child(toggle);
     }
 
-    // pt(11): the row's middle meets the tab labels' (46 - 35/2), one line across the top.
-    return h_flex().size_full().pt(11).pl(10).pr(8).gap(8).items_center()
+    // macOS keeps its native titlebar offset; other platforms center in the 46 px Rusty toolbar.
+    return h_flex().size_full().when(mac, el => el.pt(11)).pl(10).pr(8).gap(8).items_center()
       .border_b(1).border_color(t.border)
       .child(h_flex().flex_1().min_w(0).gap(8).items_center()
         .child(image("frame/welcome/herdr.png").size(17).rounded(4).flex_none())

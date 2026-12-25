@@ -1593,7 +1593,7 @@ export default class GitPanel extends View {
       rows.push(...list("unstaged", st.unstaged), ...more(st.unstaged));
     }
     if (!total) rows.push(div().px(8).py(10).text_size(12).text_color(t.dim).child("Committed. Nothing else to commit."));
-    return v_flex().size_full().min_h(0)
+    return v_flex().flex_1().w_full().min_h(0)
       .child(div().flex_1().min_h(0).relative()
         .child(v_flex().id("git-work").absolute().inset_0().overflow_y_scroll().p(6).children(rows))
         .child(Scrollbar.vertical("git-work").absolute().inset_0()))

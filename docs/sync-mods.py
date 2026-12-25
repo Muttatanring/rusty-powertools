@@ -5,6 +5,7 @@ from fnmatch import fnmatch
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,9 @@ EXCLUDE = (".*", "*.d.ts", "jsconfig.json", "node_modules", "__pycache__")
 LAYOUT = Path("layouts/herdr-powertools.json")
 # A home's own executable, run after each sync (a personal layout built on this one, say).
 HOOK = "post-sync"
+LOCAL_EDITOR = "powertools-file-editor"
+EDITOR_CLIENTS = {"tabs-names", "git-panel", "file-explorer", "project-search"}
+EDITOR_REF = re.compile(rb"(?<!powertools-)file-editor")
 
 
 def default_home():
@@ -65,7 +69,7 @@ def included(name):
 
 
 
-def mirror(source, dest, dry_run=False):
+def mirror(source, dest, dry_run=False, transform=None):
     """rsync -rc --delete-after with EXCLUDE, in Python, for a machine without rsync (Windows).
 
     Copies every file whose content differs, then deletes what the source no longer has.
@@ -84,7 +88,10 @@ def mirror(source, dest, dry_run=False):
         for name in sorted(filter(included, names)):
             wanted.add(rel / name)
             src, dst = Path(folder, name), dest / rel / name
-            if dst.is_file() and not dst.is_symlink() and dst.read_bytes() == src.read_bytes():
+            data = src.read_bytes()
+            if transform and (rel / name).suffix == ".js":
+                data = transform(data)
+            if dst.is_file() and not dst.is_symlink() and dst.read_bytes() == data:
                 continue
             changes.append(f"{'>f+++++++++' if not dst.exists() else '>fc.......'} {(rel / name).as_posix()}")
             if not dry_run:
@@ -93,7 +100,11 @@ def mirror(source, dest, dry_run=False):
                 # Whole file at once, over the old one: Herdr reloads a mod as soon as one of its
                 # files changes, and a file removed first could be found missing.
                 stage = dst.with_name(f".sync-{name}")
-                shutil.copy2(src, stage)
+                if transform and (rel / name).suffix == ".js":
+                    stage.write_bytes(data)
+                    shutil.copystat(src, stage)
+                else:
+                    shutil.copy2(src, stage)
                 os.replace(stage, dst)
     if dest.is_dir():
         for folder, dirs, names in os.walk(dest, topdown=False):
@@ -108,6 +119,13 @@ def mirror(source, dest, dry_run=False):
                     target = dest / rel / name
                     shutil.rmtree(target) if target.is_dir() and not target.is_symlink() else target.unlink()
     return changes
+
+
+def editor_transform(home, name):
+    """Adapt editor clients when this Herdr home installs the renamed local editor."""
+    if name not in EDITOR_CLIENTS or not (home / "mods" / LOCAL_EDITOR / "mod.json").is_file():
+        return None
+    return lambda data: EDITOR_REF.sub(b"powertools-file-editor", data)
 
 
 def rsync_command(rsync):
@@ -126,10 +144,13 @@ def check(mods, home, rsync):
     stale = {}
     for name, source in mods.items():
         dest = home / "mods" / name
+        transform = editor_transform(home, name)
         if dest.is_symlink() or not dest.is_dir():
             stale[f"mods/{name}"] = ["no copy"]
             continue
-        if rsync:
+        if transform:
+            lines = mirror(source, dest, dry_run=True, transform=transform)
+        elif rsync:
             out = subprocess.check_output(
                 [*rsync_command(rsync), "--dry-run", str(source) + "/", str(dest) + "/"], text=True
             )
@@ -174,10 +195,11 @@ def sync(mods, home, rsync):
 
     for name, source in mods.items():
         dest = runtime / name
+        transform = editor_transform(home, name)
 
         def copy_to(folder):
-            if not rsync:
-                return "\n".join(mirror(source, folder))
+            if transform or not rsync:
+                return "\n".join(mirror(source, folder, transform=transform))
             return subprocess.check_output(
                 [*rsync_command(rsync), str(source) + "/", str(folder) + "/"], text=True
             )
