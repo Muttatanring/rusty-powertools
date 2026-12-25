@@ -212,6 +212,10 @@ export default class FileEditor extends View {
     // Background work: not in a check, which would leave the loop and the timer stranded.
     if (checking()) return;
     cx.spawn(async cx => {
+      await step(cx);
+      this.rememberActive();
+    });
+    cx.spawn(async cx => {
       for (;;) { const command = await nextCommand(); this.command(command, cx); cx.notify(); }
     });
     // Whether the diff pane is installed: a tab's menu offers a file's history only then.
@@ -286,11 +290,16 @@ export default class FileEditor extends View {
         ?? all.find((p) => p.mod === MOD && p.tab === f?.tab);
     }
     if (!pane) return;
+    this.paneId = pane.pane;
     const current = shared(ACTIVE) ?? {};
     const previous = current.bySpace?.[space.id];
-    if (previous?.tab === this.tab && previous?.pane === pane.pane) return;
+    const live = new Set(all.map(p => p.pane));
+    const byPane = Object.fromEntries(Object.entries(current.byPane ?? {}).filter(([id]) => live.has(id)));
+    if (previous?.tab === this.tab && previous?.pane === pane.pane && current.byPane?.[pane.pane] === this.tab) return;
+    byPane[pane.pane] = this.tab;
     setShared(ACTIVE, {
       ...current,
+      byPane,
       bySpace: { ...(current.bySpace ?? {}), [space.id]: { tab: this.tab, pane: pane.pane } },
     });
   }
@@ -1159,8 +1168,11 @@ export default class FileEditor extends View {
   // The last file tab closed: the pane goes with it, as an editor group does in VS Code. Not
   // when it is its Herdr tab's only pane, since closing that pane would close the tab.
   leave() {
-    const here = panes().filter(p => p.tab === this.tab);
-    const me = here.find(p => p.mod === MOD);
+    const all = panes();
+    const me = all.find(p => p.pane === this.paneId && p.mod === MOD)
+      ?? all.find(p => p.pane === focused()?.pane && p.mod === MOD)
+      ?? all.find(p => p.tab === this.tab && p.mod === MOD);
+    const here = me ? all.filter(p => p.tab === me.tab) : [];
     if (me && here.length > 1) run("pane.close", { pane: me.pane });
   }
 
@@ -2589,7 +2601,6 @@ export default class FileEditor extends View {
 
   render(cx) {
     if (this.menu) return this.renderTabMenu();
-    this.rememberActive();
     fieldKeys.watch(MOD, cx);
     this.requests(cx);
     this.arrived(cx);
@@ -2611,6 +2622,7 @@ export default class FileEditor extends View {
     };
     return div().id("file-editor").relative().size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .track_focus(this.handle)
+      .on_mouse_down("left", () => this.rememberActive())
       .on_key_down((e, cx) => this.previewKey(e, cx))
       .on_size_change((size, cx) => {
         const zoom = settings().zoom || 1;

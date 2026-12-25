@@ -945,12 +945,16 @@ export default class Files extends View {
     const space = rustyShell ? spaces().find((s) => s.active) : null;
     const spaceTabs = new Set((space?.tabs ?? []).map((t) => t.id));
     const allPanes = panes();
-    const last = rustyShell && space?.id ? shared(`${EDITOR}.active`)?.bySpace?.[space.id] : null;
+    const activeState = rustyShell && space?.id ? shared(`${EDITOR}.active`) : null;
+    const last = activeState?.bySpace?.[space.id];
     const lastPane = last?.pane ? allPanes.find((p) => p.pane === last.pane && p.mod === EDITOR && spaceTabs.has(p.tab)) : null;
     const editor = rustyShell ? lastPane ?? allPanes.find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR) : null;
     const tab = focused()?.tab;
     const shown = shared(`${EDITOR}.shown`) ?? {};
-    const shownKey = rustyShell && space?.id ? lastPane && typeof last?.tab === "string" ? last.tab : `space:${space.id}` : tab;
+    const lastEditorKey = lastPane && typeof activeState?.byPane?.[lastPane.pane] === "string"
+      ? activeState.byPane[lastPane.pane]
+      : lastPane && last?.pane === lastPane.pane && typeof last.tab === "string" ? last.tab : null;
+    const shownKey = rustyShell && space?.id ? lastEditorKey ?? `space:${space.id}` : tab;
     const s = shownKey ? shown[shownKey] : null;
     if (!this.root || typeof s?.path !== "string" || (s.on ?? null) !== (this.on ?? null)) return null;
     const prefix = this.root.replace(/\/+$/, "") + "/";

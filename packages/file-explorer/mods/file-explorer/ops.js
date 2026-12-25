@@ -37,11 +37,14 @@ function editorTarget(space) {
   const all = panes(), focus = focused();
   const inSpace = (pane) => pane?.mod === "file-editor" && tabs.has(pane.tab);
   const current = all.find((pane) => pane.pane === focus?.pane);
-  const last = shared("file-editor.active")?.bySpace?.[space?.id];
-  const keyFor = (pane) => last?.pane === pane?.pane && typeof last.tab === "string" ? last.tab : `space:${space.id}`;
+  const activeState = shared("file-editor.active");
+  const last = activeState?.bySpace?.[space?.id];
+  const keyFor = (pane) => (pane && typeof activeState?.byPane?.[pane.pane] === "string" ? activeState.byPane[pane.pane] : null)
+    ?? (last?.pane === pane?.pane && typeof last.tab === "string" ? last.tab : null)
+    ?? `space:${space.id}`;
   if (inSpace(current)) return { existing: current, tabKey: keyFor(current) };
   const lastPane = all.find((pane) => pane.pane === last?.pane && inSpace(pane));
-  if (lastPane) return { existing: lastPane, tabKey: last.tab };
+  if (lastPane) return { existing: lastPane, tabKey: keyFor(lastPane) };
   const activeTab = all.find((pane) => pane.tab === focus?.tab && inSpace(pane));
   if (activeTab) return { existing: activeTab, tabKey: keyFor(activeTab) };
   const existing = all.find(inSpace) ?? null;

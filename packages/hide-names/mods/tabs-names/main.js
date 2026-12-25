@@ -469,11 +469,13 @@ export default class Tabs extends View {
       // names: a tab's number and a bare program's name stay; the rest is made up.
       const baseName = label(c, lead);
       const fileShown = shared("file-editor.shown") ?? {};
-      const activeEditor = space?.id ? shared("file-editor.active")?.bySpace?.[space.id] : null;
+      const activeState = space?.id ? shared("file-editor.active") : null;
+      const activeEditor = activeState?.bySpace?.[space.id];
       const activeEditorPane = activeEditor?.pane ? allPanes.find(p => p.pane === activeEditor.pane) : null;
       const activeEditorKey = activeEditorPane?.tab === c.id ? activeEditor?.tab : null;
       const editorShown = lead?.mod === "file-editor"
         ? fileShown[c.id] ?? (activeEditorKey ? fileShown[activeEditorKey] : null)
+          ?? (lead?.pane && typeof activeState?.byPane?.[lead.pane] === "string" ? fileShown[activeState.byPane[lead.pane]] : null)
           ?? (rustyShell && space?.id ? fileShown[`space:${space.id}`] : null)
         : null;
       const editorName = lead?.mod === "file-editor" && baseName === "Editor" && typeof editorShown?.path === "string"
