@@ -8,6 +8,7 @@ const ITEMS = [
   { child: "search", icon: "search", label: "Search" },
   { child: "database", icon: "layers", label: "Database" },
   { child: "issues", icon: "file-text", label: "Issues" },
+  { child: "skillshare", icon: "skillshare", label: "Skillshare" },
 ];
 
 function find(node, id) {
@@ -39,6 +40,7 @@ export default class RustyPanelRail extends View {
     });
     const button = (item) => {
       const on = active === item.child;
+      const glyph = svg(`mods/rusty-panel-rail/${item.icon}.svg`).size(17);
       return h_flex().id(`rusty-panel-${item.child}`).w_full().h(40).relative().items_center().justify_center()
         .cursor_pointer().text_color(on ? t.foreground : t.muted).hover((s) => s.text_color(t.foreground))
         .tooltip(item.label)
@@ -48,7 +50,7 @@ export default class RustyPanelRail extends View {
         })
         .when(on, (el) => el.child(div().absolute().left(0).top(10).bottom(10).w(2).rounded(1).bg(t.accent)))
         .child(h_flex().size(30).items_center().justify_center().rounded(7).when(on, (el) => el.bg(t.selected))
-          .child(svg(`mods/rusty-panel-rail/${item.icon}.svg`).size(17)));
+          .child(glyph));
     };
 
     return v_flex().id("rusty-panel-rail").w(44).flex_none().size_full().py(6).gap(2)

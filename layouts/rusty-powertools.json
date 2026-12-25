@@ -281,20 +281,6 @@
           },
           "children": [
             {
-              "id": "skillshare-toggle",
-              "type": "block",
-              "content": {
-                "mod": "skillshare",
-                "props": {
-                  "role": "toggle",
-                  "side": "left"
-                }
-              },
-              "size": {
-                "px": 118
-              }
-            },
-            {
               "id": "tabs",
               "type": "block",
               "size": {
@@ -437,6 +423,16 @@
                               "bare": true
                             }
                           }
+                        },
+                        {
+                          "id": "skillshare",
+                          "type": "block",
+                          "content": {
+                            "mod": "skillshare",
+                            "props": {
+                              "bare": true
+                            }
+                          }
                         }
                       ],
                       "size": {
@@ -455,32 +451,6 @@
                     }
                   ],
                   "resizable": true
-                },
-                {
-                  "id": "skillshare-panel",
-                  "type": "column",
-                  "hidden": true,
-                  "size": {
-                    "px": 400
-                  },
-                  "min": 380,
-                  "max": 720,
-                  "resizable": true,
-                  "border": {
-                    "width": 1,
-                    "color": "border"
-                  },
-                  "radius": 10,
-                  "shadow": "sm",
-                  "children": [
-                    {
-                      "id": "skillshare-content",
-                      "type": "block",
-                      "content": {
-                        "mod": "skillshare"
-                      }
-                    }
-                  ]
                 }
               ]
             }
