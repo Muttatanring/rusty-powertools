@@ -467,7 +467,19 @@ export default class Tabs extends View {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
       // names: a tab's number and a bare program's name stay; the rest is made up.
-      const name = hidden ? alias.label(label(c, lead), program?.name) : label(c, lead);
+      const baseName = label(c, lead);
+      const fileShown = shared("file-editor.shown") ?? {};
+      const activeEditor = space?.id ? shared("file-editor.active")?.bySpace?.[space.id] : null;
+      const activeEditorPane = activeEditor?.pane ? allPanes.find(p => p.pane === activeEditor.pane) : null;
+      const activeEditorKey = activeEditorPane?.tab === c.id ? activeEditor?.tab : null;
+      const editorShown = lead?.mod === "file-editor"
+        ? fileShown[c.id] ?? (activeEditorKey ? fileShown[activeEditorKey] : null)
+          ?? (rustyShell && space?.id ? fileShown[`space:${space.id}`] : null)
+        : null;
+      const editorName = lead?.mod === "file-editor" && baseName === "Editor" && typeof editorShown?.path === "string"
+        ? editorShown.path.split(/[\\/]/).pop() || "Editor"
+        : baseName;
+      const name = hidden ? alias.label(editorName, program?.name) : editorName;
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
@@ -490,6 +502,8 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
+        .when(!program?.icon && lead?.mod === "file-editor", el => el.child(svg("mods/workspace-chrome/file-text.svg").size(14).text_color(t.muted)))
+        .when(!program?.icon && lead?.mod === "git-diff", el => el.child(svg("mods/workspace-chrome/git-compare.svg").size(14).text_color(t.muted)))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))

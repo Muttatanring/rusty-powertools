@@ -30,6 +30,21 @@ import * as fieldKeys from "./fieldkeys.js";
 
 // The mod that shows a file, one pane a tab, and what it reads in shared state (its header).
 const EDITOR = "file-editor";
+function editorTarget(space) {
+  const tabs = new Set((space?.tabs ?? []).map((tab) => tab.id));
+  const all = panes(), focus = focused();
+  const inSpace = (pane) => pane?.mod === EDITOR && tabs.has(pane.tab);
+  const current = all.find((pane) => pane.pane === focus?.pane);
+  const last = shared(`${EDITOR}.active`)?.bySpace?.[space?.id];
+  const keyFor = (pane) => last?.pane === pane?.pane && typeof last.tab === "string" ? last.tab : `space:${space.id}`;
+  if (inSpace(current)) return { existing: current, tabKey: keyFor(current) };
+  const lastPane = all.find((pane) => pane.pane === last?.pane && inSpace(pane));
+  if (lastPane) return { existing: lastPane, tabKey: last.tab };
+  const activeTab = all.find((pane) => pane.tab === focus?.tab && inSpace(pane));
+  if (activeTab) return { existing: activeTab, tabKey: keyFor(activeTab) };
+  const existing = all.find(inSpace) ?? null;
+  return { existing, tabKey: keyFor(existing) };
+}
 // A row's height, and how many rows show before the list scrolls.
 const ROW = 30, TALL = 10;
 // How long after the last key the machine is asked, when the project is not listed whole.
@@ -251,9 +266,8 @@ export default class GoToFile extends View {
     if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
       const space = spaces().find((s) => s.active);
       if (space?.id) {
-        const tabKey = `space:${space.id}`;
         const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
-        const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        const { existing: editor, tabKey } = editorTarget(space);
         const active = focused(), activePane = panes().find((p) => p.pane === active?.pane);
         const folder = (!activePane?.mod && active?.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
         setShared(`${EDITOR}.open`, { ...request, tab: tabKey });

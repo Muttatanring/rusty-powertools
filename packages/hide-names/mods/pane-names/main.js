@@ -146,7 +146,7 @@ export default class Pane extends View {
         const target = panes().find(p => p.pane === pane);
         if (!target) return;
         if (action.mod) {
-          run("pane.split", { pane, direction, mod: action.mod, props: { tab: target.tab } });
+          run("pane.split", { pane, direction, mod: action.mod, props: { tab: action.mod === "file-editor" ? `${target.tab}:editor:${Date.now()}` : target.tab } });
           return;
         }
         if (focused()?.pane !== pane) run("pane.focus", { pane });

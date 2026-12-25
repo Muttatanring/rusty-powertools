@@ -11,9 +11,24 @@
 // The editor is asked as the Search panel asks it (`project-search`'s `open()`): the request in
 // shared `file-editor.open`, then the tab's editor pane focused, or one split in beside the pane
 // that was clicked.
-import { panes, setShared, run, exec, shared, spaces } from "herdr";
+import { panes, focused, setShared, run, exec, shared, spaces } from "herdr";
 
 const EDITOR = "file-editor";
+function editorTarget(space) {
+  const tabs = new Set((space?.tabs ?? []).map((tab) => tab.id));
+  const all = panes(), focus = focused();
+  const inSpace = (pane) => pane?.mod === EDITOR && tabs.has(pane.tab);
+  const current = all.find((pane) => pane.pane === focus?.pane);
+  const last = shared(`${EDITOR}.active`)?.bySpace?.[space?.id];
+  const keyFor = (pane) => last?.pane === pane?.pane && typeof last.tab === "string" ? last.tab : `space:${space.id}`;
+  if (inSpace(current)) return { existing: current, tabKey: keyFor(current) };
+  const lastPane = all.find((pane) => pane.pane === last?.pane && inSpace(pane));
+  if (lastPane) return { existing: lastPane, tabKey: last.tab };
+  const activeTab = all.find((pane) => pane.tab === focus?.tab && inSpace(pane));
+  if (activeTab) return { existing: activeTab, tabKey: keyFor(activeTab) };
+  const existing = all.find(inSpace) ?? null;
+  return { existing, tabKey: keyFor(existing) };
+}
 const BINARY = /\.(psd|sketch|fig|zip|gz|tgz|bz2|xz|zst|7z|rar|dmg|pkg|iso|exe|dll|so|dylib|a|o|class|jar|wasm|pyc|woff2?|ttf|otf|eot|mp3|mp4|m4a|mov|avi|mkv|webm|wav|flac|ogg|sqlite3?|db)$/i;
 // Where a file ends and its place begins, after a period that ends the sentence is taken off, in
 // the order Herdr tries them (`without_suffix()` in its `src/links.rs`): an anchor, `#L42`,
@@ -93,9 +108,8 @@ export async function handleLink({ link, source }) {
   if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
     const space = spaces().find((s) => s.active);
     if (space?.id) {
-      const tabKey = `space:${space.id}`;
       const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
-      const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+      const { existing: editor, tabKey } = editorTarget(space);
       const sourcePane = panes().find((p) => p.pane === source.pane);
       const folder = (!sourcePane?.mod && source.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
       setShared(`${EDITOR}.open`, { tab: tabKey, path, on, at: Date.now(), select });

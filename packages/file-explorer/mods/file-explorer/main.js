@@ -944,10 +944,14 @@ export default class Files extends View {
     const rustyShell = shared("layout") === "rusty-powertools";
     const space = rustyShell ? spaces().find((s) => s.active) : null;
     const spaceTabs = new Set((space?.tabs ?? []).map((t) => t.id));
-    const editor = rustyShell ? panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR) : null;
+    const allPanes = panes();
+    const last = rustyShell && space?.id ? shared(`${EDITOR}.active`)?.bySpace?.[space.id] : null;
+    const lastPane = last?.pane ? allPanes.find((p) => p.pane === last.pane && p.mod === EDITOR && spaceTabs.has(p.tab)) : null;
+    const editor = rustyShell ? lastPane ?? allPanes.find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR) : null;
     const tab = focused()?.tab;
-    const shownKey = rustyShell && space?.id ? `space:${space.id}` : tab;
-    const s = shownKey ? shared(`${EDITOR}.shown`)?.[shownKey] : null;
+    const shown = shared(`${EDITOR}.shown`) ?? {};
+    const shownKey = rustyShell && space?.id ? lastPane && typeof last?.tab === "string" ? last.tab : `space:${space.id}` : tab;
+    const s = shownKey ? shown[shownKey] : null;
     if (!this.root || typeof s?.path !== "string" || (s.on ?? null) !== (this.on ?? null)) return null;
     const prefix = this.root.replace(/\/+$/, "") + "/";
     if (!s.path.startsWith(prefix)) return null;

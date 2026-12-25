@@ -38,7 +38,7 @@
 // line-up, line-down, duplicate, next-same, next-change, prev-change, search-project.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextareaState, Textarea, TextView, v_virtual_list, VirtualListScrollHandle, ScrollHandle, Scrollbar } from "gpui-base";
-import { props, shared, setShared, readTextFile, writeTextFile, exec, theme, settings, nextCommand, notify, keys, checking, panes, focused, layout, run, openOverlay, closeOverlay, appHome, window as app } from "herdr";
+import { props, shared, setShared, readTextFile, writeTextFile, exec, theme, settings, nextCommand, notify, keys, checking, panes, focused, spaces, layout, run, openOverlay, closeOverlay, appHome, window as app } from "herdr";
 import { needsGit as nativeWindows } from "./sh.js";
 import * as edit from "./edit.js";
 import * as diff from "./diff.js";
@@ -51,6 +51,7 @@ import { scanMarkdownImages } from "./markdown-images.mjs";
 import { closeMedia, mediaFor, prepareMedia, retryMedia } from "./markdown-media.js";
 
 const MOD = "file-editor";
+const ACTIVE = `${MOD}.active`;
 // The pane's name while it shows no file.
 const TITLE = "File Editor";
 const OPEN = "file-editor.open", MOVED = "file-editor.moved", SHOWN = "file-editor.shown";
@@ -268,7 +269,30 @@ export default class FileEditor extends View {
 
   // The keyboard is on `side` now: key commands and requests go there.
   enter(side) {
-    if (this.sides.includes(side)) this.cur = side;
+    if (this.sides.includes(side)) {
+      this.cur = side;
+      this.rememberActive();
+    }
+  }
+
+  rememberActive() {
+    if (!this.tab || typeof spaces !== "function") return;
+    const space = spaces().find((s) => s.active);
+    if (!space?.id) return;
+    const f = focused(), all = panes();
+    let pane = all.find((p) => p.pane === f?.pane && p.mod === MOD);
+    if (!pane && this.handle?.is_focused()) {
+      pane = all.find((p) => p.mod === MOD && p.focused && p.tab === f?.tab)
+        ?? all.find((p) => p.mod === MOD && p.tab === f?.tab);
+    }
+    if (!pane) return;
+    const current = shared(ACTIVE) ?? {};
+    const previous = current.bySpace?.[space.id];
+    if (previous?.tab === this.tab && previous?.pane === pane.pane) return;
+    setShared(ACTIVE, {
+      ...current,
+      bySpace: { ...(current.bySpace ?? {}), [space.id]: { tab: this.tab, pane: pane.pane } },
+    });
   }
 
   // The file `side` shows.
@@ -493,6 +517,7 @@ export default class FileEditor extends View {
     if (d?.csvEdit) d.csvEdit.state.focus();
     else if (d?.state && !d.preview) d.state.focus();
     else this.handle.focus();
+    this.rememberActive();
   }
 
   // The text changed, by typing or by a command.
@@ -2564,6 +2589,7 @@ export default class FileEditor extends View {
 
   render(cx) {
     if (this.menu) return this.renderTabMenu();
+    this.rememberActive();
     fieldKeys.watch(MOD, cx);
     this.requests(cx);
     this.arrived(cx);
