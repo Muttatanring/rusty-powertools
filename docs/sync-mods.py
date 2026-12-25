@@ -137,6 +137,95 @@ def local_editor_transform(home):
     return lambda data: EDITOR_REF.sub(b"powertools-file-editor", data)
 
 
+def ensure_skillshare_bare(home, dry_run=False):
+    """Keep the locally installed Skillshare panel bare when embedded in PowerTools."""
+    target = home / "mods" / "skillshare" / "main.js"
+    if not target.is_file():
+        return []
+    original = target.read_bytes()
+    if b"blockProps()?.bare === true" in original:
+        return []
+
+    try:
+        text = original.decode("utf-8")
+    except UnicodeDecodeError:
+        print(f"warning: could not apply Skillshare bare patch to {target}: main.js is not UTF-8",
+              file=sys.stderr)
+        return ["bare patch not applied: main.js is not UTF-8"]
+
+    newline = "\r\n" if "\r\n" in text else "\n"
+    patches = [
+        (
+            newline.join((
+                '    if (this.role === "toggle") return toggle(blockProps()?.side);',
+                '    if (this.role !== "panel") return this.renderDialog(cx);',
+                "    const t = theme();",
+            )) + newline,
+            newline.join((
+                '    if (this.role === "toggle") return toggle(blockProps()?.side);',
+                '    if (this.role !== "panel") return this.renderDialog(cx);',
+                "    const t = theme();",
+                "    const bare = blockProps()?.bare === true;",
+            )) + newline,
+        ),
+        (
+            newline.join((
+                "    const node = find(layout(), PANEL);",
+                "    const shownNow = !node?.hidden;",
+            )),
+            newline.join((
+                "    const node = find(layout(), PANEL);",
+                '    const panel = find(layout(), "panel");',
+                '    const body = find(layout(), "panel-body");',
+                "    const shownNow = bare",
+                '      ? (panel && body ? !panel.hidden && body.active === "skillshare" : !node?.hidden)',
+                "      : !node?.hidden;",
+            )),
+        ),
+        (
+            newline.join((
+                '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).rounded(10).overflow_hidden()',
+                "      .bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(S().body)",
+            )),
+            newline.join((
+                '    return v_flex().id("skillshare").track_focus(this.handle).size_full().min_h(0).overflow_hidden()',
+                "      .when(!bare, (el) => el.rounded(10).border_1().border_color(t.border))",
+                "      .bg(t.background).text_color(t.foreground).text_size(S().body)",
+            )),
+        ),
+        (
+            "        .when(Boolean(node), (el) => el.child(h_flex().id(\"close\")",
+            "        .when(!bare && Boolean(node), (el) => el.child(h_flex().id(\"close\")",
+        ),
+    ]
+    if any(text.count(before) != 1 for before, _after in patches):
+        print(f"warning: could not apply Skillshare bare patch to {target}: upstream patterns changed; file left untouched",
+              file=sys.stderr)
+        return ["bare patch not applied: upstream patterns changed"]
+
+    patched = text
+    for before, after in patches:
+        patched = patched.replace(before, after, 1)
+    if dry_run:
+        return ["would apply local bare embedding patch"]
+
+    stage = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix=".sync-skillshare-", dir=target.parent, delete=False) as file:
+            stage = Path(file.name)
+            file.write(patched.encode("utf-8"))
+        shutil.copystat(target, stage)
+        os.replace(stage, target)
+    except OSError:
+        if stage is not None:
+            try:
+                stage.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+    return ["patched"]
+
+
 def rsync_command(rsync):
     command = [rsync, "-rcp", "--delete-after", "--delay-updates", "--itemize-changes"]
     command.extend(f"--exclude={pattern}" for pattern in EXCLUDE)
@@ -186,6 +275,9 @@ def check(mods, home, rsync):
             lines = mirror(source, alias_editor, dry_run=True, transform=local_editor_transform(home), transform_extensions=(".js", ".json"))
             if lines:
                 stale[f"mods/{LOCAL_EDITOR}"] = lines
+    skillshare = ensure_skillshare_bare(home, dry_run=True)
+    if skillshare:
+        stale["mods/skillshare/main.js"] = skillshare
     if layout_differs(home):
         stale[str(LAYOUT)] = ["not the checkout's file"]
     return stale
@@ -258,6 +350,9 @@ def sync(mods, home, rsync):
             raise ValueError(f"Expected a real directory at {alias_editor}")
         if mirror(source, alias_editor, transform=local_editor_transform(home), transform_extensions=(".js", ".json")):
             print(f"Synced {LOCAL_EDITOR}", flush=True)
+
+    if ensure_skillshare_bare(home) == ["patched"]:
+        print("Patched mods/skillshare/main.js for bare embedding", flush=True)
 
     if layout_differs(home):
         dest = home / LAYOUT
