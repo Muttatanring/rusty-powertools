@@ -1089,6 +1089,21 @@ export default class GitPanel extends View {
     const f = focused(), tab = targetTab ?? f?.tab;
     if (targetTab && targetTab !== f?.tab) return;
     if (!tab || !this.root) return;
+    if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+      const space = spaces().find((s) => s.active);
+      if (space?.id) {
+        const tabKey = `space:${space.id}`;
+        const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+        const existing = panes().find((p) => spaceTabs.has(p.tab) && p.mod === mod);
+        setShared(`${mod}.open`, { ...ask, tab: tabKey, on: this.on ?? null, at: Date.now() });
+        if (existing) run("pane.focus", { pane: existing.pane });
+        else run("tab.new", {
+          name: mod === DIFF ? "Diff" : "Editor", space: space.id, mod,
+          props: { tab: tabKey }, focus: true,
+        });
+        return;
+      }
+    }
     const here = panes().filter((p) => p.tab === tab), there = here.find((p) => p.mod === mod);
     const beside = here.find((p) => p.pane === f.pane) ?? here[0];
     if (!there && !beside) return;

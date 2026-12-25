@@ -902,6 +902,24 @@ export default class GitDiff extends View {
   edit() {
     const f = this.file(), r = this.req;
     if (!f || !this.tab) return;
+    if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+      const space = spaces().find((s) => s.active);
+      if (space?.id) {
+        const tabKey = `space:${space.id}`;
+        const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+        const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        const first = this.doc?.unified.find((row) => row.kind === "+" || row.kind === "-");
+        const line = first?.next ?? null;
+        const path = r.source.kind === "history" ? r.source.path : f.path;
+        setShared(`${EDITOR}.open`, {
+          tab: tabKey, path: `${r.root}/${path}`, on: r.on ?? null, at: Date.now(),
+          ...(line && r.source.kind === "work" ? { select: { line, start: 0, end: 0 } } : {}),
+        });
+        if (editor) run("pane.focus", { pane: editor.pane });
+        else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+        return;
+      }
+    }
     const here = panes().filter((p) => p.tab === this.tab), editor = here.find((p) => p.mod === EDITOR);
     const me = here.find((p) => p.mod === MOD) ?? here[0];
     if (!editor && !me) return;

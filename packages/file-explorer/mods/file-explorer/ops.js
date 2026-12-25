@@ -24,7 +24,7 @@
 // `undo: true` on a request marks the reverse of an earlier one (main.js): it only changes the toast.
 // Copy Path and Copy Relative Path are no request: the clipboard takes text at once (copyPath).
 
-import { exec, focused, notify, panes, run, settings, shared, setShared, window } from "herdr";
+import { exec, focused, notify, panes, run, settings, shared, setShared, spaces, window } from "herdr";
 import * as external from "./external-apps.js";
 import { sh } from "./sh.js";
 
@@ -65,6 +65,21 @@ export function copyPaths(cx, root, paths, relative = false) {
 // The editor and diff viewer each keep one pane per tab and read a request from shared state.
 export function openPane(mod, tab, request) {
   if (!tab) return;
+  if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+    const space = spaces().find((s) => s.active);
+    if (space?.id) {
+      const tabKey = `space:${space.id}`;
+      const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+      const existing = panes().find((p) => spaceTabs.has(p.tab) && p.mod === mod);
+      setShared(`${mod}.open`, { ...request, tab: tabKey, at: Date.now() });
+      if (existing) run("pane.focus", { pane: existing.pane });
+      else run("tab.new", {
+        name: mod === "git-diff" ? "Diff" : "Editor", space: space.id, mod,
+        props: { tab: tabKey }, focus: true,
+      });
+      return;
+    }
+  }
   const selected = focused()?.pane, here = panes().filter(p => p.tab === tab);
   const existing = here.find(p => p.mod === mod), beside = here.find(p => p.pane === selected) ?? here[0];
   if (!beside) return;

@@ -11,7 +11,7 @@
 // The editor is asked as the Search panel asks it (`project-search`'s `open()`): the request in
 // shared `file-editor.open`, then the tab's editor pane focused, or one split in beside the pane
 // that was clicked.
-import { panes, setShared, run, exec } from "herdr";
+import { panes, setShared, run, exec, shared, spaces } from "herdr";
 
 const EDITOR = "file-editor";
 const BINARY = /\.(psd|sketch|fig|zip|gz|tgz|bz2|xz|zst|7z|rar|dmg|pkg|iso|exe|dll|so|dylib|a|o|class|jar|wasm|pyc|woff2?|ttf|otf|eot|mp3|mp4|m4a|mov|avi|mkv|webm|wav|flac|ogg|sqlite3?|db)$/i;
@@ -90,6 +90,18 @@ export async function handleLink({ link, source }) {
   if (!editor && !beside) return "pass";
   const at = col ? col - 1 : 0;
   const select = line ? { line, start: at, end: at } : null;
+  if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+    const space = spaces().find((s) => s.active);
+    if (space?.id) {
+      const tabKey = `space:${space.id}`;
+      const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+      const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+      setShared(`${EDITOR}.open`, { tab: tabKey, path, on, at: Date.now(), select });
+      if (editor) run("pane.focus", { pane: editor.pane });
+      else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+      return "handled";
+    }
+  }
   setShared(`${EDITOR}.open`, { tab, path, on, at: Date.now(), select });
   if (editor) run("pane.focus", { pane: editor.pane });
   else run("pane.split", { pane: beside.pane, direction: "right", mod: EDITOR, props: { tab } });

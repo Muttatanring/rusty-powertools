@@ -935,12 +935,18 @@ export default class Files extends View {
   // file's own, or the closed folder it is in, the topmost one. A path under the folder shown,
   // or null: the tab has no editor, the editor no file, or the file is not under this folder.
   activeFile() {
-    const tab = focused()?.tab, s = tab ? shared(`${EDITOR}.shown`)?.[tab] : null;
+    const rustyShell = shared("layout") === "rusty-powertools";
+    const space = rustyShell ? spaces().find((s) => s.active) : null;
+    const spaceTabs = new Set((space?.tabs ?? []).map((t) => t.id));
+    const editor = rustyShell ? panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR) : null;
+    const tab = focused()?.tab;
+    const shownKey = rustyShell && space?.id ? `space:${space.id}` : tab;
+    const s = shownKey ? shared(`${EDITOR}.shown`)?.[shownKey] : null;
     if (!this.root || typeof s?.path !== "string" || (s.on ?? null) !== (this.on ?? null)) return null;
     const prefix = this.root.replace(/\/+$/, "") + "/";
     if (!s.path.startsWith(prefix)) return null;
     // An editor that went without a word (a crash) left its file behind.
-    if (!panes().some(p => p.tab === tab && p.mod === EDITOR)) return null;
+    if (rustyShell ? !editor : !panes().some(p => p.tab === tab && p.mod === EDITOR)) return null;
     return s.path.slice(prefix.length);
   }
 
@@ -1169,13 +1175,29 @@ export default class Files extends View {
     const t = theme();
     const active = this.activeFile(), shown = this.shown(active);
     const reveal = shared("file-explorer.reveal");
+    const rustyShell = shared("layout") === "rusty-powertools";
+    const activeSpace = rustyShell ? spaces().find((s) => s.active) : null;
+    const activeSpaceKey = activeSpace?.id ? `space:${activeSpace.id}` : null;
+    const activeSpaceTabs = new Set((activeSpace?.tabs ?? []).map((tab) => tab.id));
+    const activeEditor = rustyShell ? panes().find((p) => activeSpaceTabs.has(p.tab) && p.mod === EDITOR) : null;
+    const focusedTab = focused()?.tab;
+    const revealMatches = (candidate) => rustyShell
+      ? candidate?.tab === activeSpaceKey && activeEditor?.tab === focusedTab
+      : candidate?.tab === focusedTab;
     // Begun in the draw: the task waits `cx.sleep(0)` first, out of the draw and still this
     // panel. Not `await null`, whose continuation can run under another mod (one job queue).
-    if (reveal && reveal.tab === focused()?.tab) cx.spawn(async cx => {
+    if (reveal && revealMatches(reveal)) cx.spawn(async cx => {
       await cx.sleep(0);
       if (shared("file-explorer.reveal")?.at !== reveal.at) return;
       setShared("file-explorer.reveal", null);
-      if (Date.now() - reveal.at < 10000 && focused()?.tab === reveal.tab &&
+      const currentSpace = rustyShell ? spaces().find((s) => s.active) : null;
+      const currentSpaceKey = currentSpace?.id ? `space:${currentSpace.id}` : null;
+      const currentTabs = new Set((currentSpace?.tabs ?? []).map((tab) => tab.id));
+      const currentEditor = rustyShell ? panes().find((p) => currentTabs.has(p.tab) && p.mod === EDITOR) : null;
+      const stillFocused = rustyShell
+        ? reveal.tab === currentSpaceKey && currentEditor?.tab === focused()?.tab
+        : focused()?.tab === reveal.tab;
+      if (Date.now() - reveal.at < 10000 && stillFocused &&
           shared("file-editor.shown")?.[reveal.tab]?.path === reveal.path &&
           (this.on ?? null) === reveal.on) this.reveal(cx);
     });

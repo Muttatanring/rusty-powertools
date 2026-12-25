@@ -244,9 +244,24 @@ export default class GoToFile extends View {
     this.gone = true;
     this.close();
     ops.remember(this.project, r.path);
-    setShared(`${EDITOR}.open`, {
-      tab, path: ops.under(this.root, r.path), on: this.on ?? null, at: Date.now(),
+    const request = {
+      path: ops.under(this.root, r.path), on: this.on ?? null, at: Date.now(),
       select: q.line ? { line: q.line, start: column, end: column } : null,
+    };
+    if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+      const space = spaces().find((s) => s.active);
+      if (space?.id) {
+        const tabKey = `space:${space.id}`;
+        const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+        const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        setShared(`${EDITOR}.open`, { ...request, tab: tabKey });
+        if (editor) run("pane.focus", { pane: editor.pane });
+        else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+        return;
+      }
+    }
+    setShared(`${EDITOR}.open`, {
+      ...request, tab,
     });
     if (editor) run("pane.focus", { pane: editor.pane });
     else run("pane.split", { pane: beside.pane, direction: "right", mod: EDITOR, props: { tab } });

@@ -142,6 +142,19 @@ export default class Tabs extends View {
 
   // names: the editor restores its files from localStorage keyed by { tab }.
   editorAction(tab, command) {
+    if (props()?.rustyShell === true) {
+      const space = spaces().find((s) => s.active);
+      if (!space?.id) return;
+      const tabKey = `space:${space.id}`;
+      const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+      const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === "file-editor");
+      if (editor) {
+        if (command === "toggle-editor" && focused()?.tab === editor.tab)
+          return run("tab.close", { id: editor.tab });
+        return run("pane.focus", { pane: editor.pane });
+      }
+      return run("tab.new", { name: "Editor", space: space.id, mod: "file-editor", props: { tab: tabKey }, focus: true });
+    }
     const here = panes().filter(p => p.tab === tab);
     const editor = here.find(p => p.mod === "file-editor");
     if (editor) {
@@ -410,7 +423,10 @@ export default class Tabs extends View {
     // names: measure, restore and draw the same panels, even when only icons fit.
     const { buttons, enabled } = panelTools(body, shared("workspace.panels"));
     const editor = Boolean(this.hasEditor && selected);
-    const editorOpen = editor && allPanes.some(p => p.tab === selected && p.mod === "file-editor");
+    const spaceTabIds = new Set(shown.map(tab => tab.id));
+    const editorOpen = editor && (rustyShell
+      ? allPanes.some(p => spaceTabIds.has(p.tab) && p.mod === "file-editor")
+      : allPanes.some(p => p.tab === selected && p.mod === "file-editor"));
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;

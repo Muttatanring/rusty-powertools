@@ -19,7 +19,9 @@ LAYOUT = Path("layouts/herdr-powertools.json")
 # A home's own executable, run after each sync (a personal layout built on this one, say).
 HOOK = "post-sync"
 LOCAL_EDITOR = "powertools-file-editor"
-EDITOR_CLIENTS = {"tabs-names", "git-panel", "file-explorer", "project-search"}
+EDITOR_CLIENTS = {
+    "tabs-names", "git-panel", "file-explorer", "project-search", "go-to-file", "git-diff", "editor-links",
+}
 EDITOR_REF = re.compile(rb"(?<!powertools-)file-editor")
 
 
@@ -159,6 +161,15 @@ def check(mods, home, rsync):
             lines = mirror(source, dest, dry_run=True)
         if lines:
             stale[f"mods/{name}"] = lines
+    alias = home / "mods" / "powertools-editor-links"
+    source = mods.get("editor-links")
+    if source and (home / "mods" / LOCAL_EDITOR / "mod.json").is_file() and alias.exists():
+        if alias.is_symlink() or not alias.is_dir():
+            stale["mods/powertools-editor-links"] = ["no copy"]
+        else:
+            lines = mirror(source, alias, dry_run=True, transform=editor_transform(home, "editor-links"))
+            if lines:
+                stale["mods/powertools-editor-links"] = lines
     if layout_differs(home):
         stale[str(LAYOUT)] = ["not the checkout's file"]
     return stale
@@ -215,6 +226,14 @@ def sync(mods, home, rsync):
                 folder.rename(dest)
         if changed:
             print(f"Synced {name}", flush=True)
+
+    alias = runtime / "powertools-editor-links"
+    source = mods.get("editor-links")
+    if source and (runtime / LOCAL_EDITOR / "mod.json").is_file() and alias.exists():
+        if alias.is_symlink() or not alias.is_dir():
+            raise ValueError(f"Expected a real directory at {alias}")
+        if mirror(source, alias, transform=editor_transform(home, "editor-links")):
+            print("Synced powertools-editor-links", flush=True)
 
     if layout_differs(home):
         dest = home / LAYOUT

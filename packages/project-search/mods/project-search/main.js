@@ -531,12 +531,26 @@ export default class ProjectSearch extends View {
   open(f, m) {
     const r = this.result, focus = focused(), tab = focus?.tab;
     if (!r || !tab) return;
+    const select = m ? { line: m.line, start: Math.max(0, m.start), end: Math.max(0, m.end) } : null;
+    if (typeof shared === "function" && shared("layout") === "rusty-powertools") {
+      const space = spaces().find((s) => s.active);
+      if (space?.id) {
+        const tabKey = `space:${space.id}`;
+        const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
+        const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        this.cursor = m ? m.id : fileKey(f.path);
+        this.remember();
+        setShared(`${EDITOR}.open`, { tab: tabKey, path: ops.under(r.root, f.path), on: r.on ?? null, at: Date.now(), select });
+        if (editor) run("pane.focus", { pane: editor.pane });
+        else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+        return;
+      }
+    }
     const here = panes().filter((p) => p.tab === tab), editor = here.find((p) => p.mod === EDITOR);
     const beside = here.find((p) => p.pane === focus.pane) ?? here[0];
     if (!editor && !beside) return;
     this.cursor = m ? m.id : fileKey(f.path);
     this.remember();
-    const select = m ? { line: m.line, start: Math.max(0, m.start), end: Math.max(0, m.end) } : null;
     setShared(`${EDITOR}.open`, { tab, path: ops.under(r.root, f.path), on: r.on ?? null, at: Date.now(), select });
     if (editor) run("pane.focus", { pane: editor.pane });
     else run("pane.split", { pane: beside.pane, direction: "right", mod: EDITOR, props: { tab } });
