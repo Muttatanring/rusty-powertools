@@ -1,7 +1,7 @@
 // Adapted from the pane branch of Herdr's menu mod (0.1.21, Apache-2.0).
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, theme, keys, window, terminals, spaces, panes, notify } from "herdr";
+import { run, props, closeOverlay, theme, keys, window, terminals, spaces, panes, focused, notify } from "herdr";
 import { formatShortcut } from "./shortcut.js";
 import { equalizePlan } from "./equalize.js";
 import { readLayoutDocument } from "./document.js";
@@ -11,6 +11,16 @@ function activeTab(pane, all) {
   const space = spaces().find(s => s.active && s.tabs.some(t => t.active && t.id === clicked?.tab));
   if (!space) return null;
   return { space, tab: clicked.tab, ids: all.filter(p => p.tab === clicked.tab).map(p => p.pane) };
+}
+
+function splitPane(pane, direction) {
+  const target = panes().find(p => p.pane === pane);
+  if (!target?.mod) return run("pane.split", { direction, pane });
+  const space = spaces().find(s => s.active);
+  const spaceTabs = new Set((space?.tabs ?? []).map(t => t.id));
+  const folder = panes().find(p => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space?.folder;
+  if (focused()?.pane !== pane) run("pane.focus", { pane });
+  return run("terminal.open", { place: direction, ...(folder ? { folder } : {}) });
 }
 
 function items(target) {
@@ -59,7 +69,8 @@ export default class PaneMenu extends View {
     const [, , name, args] = item;
     if (name !== "equalize") {
       closeOverlay(this.menu.overlay);
-      run(name, args);
+      if (name === "pane.split") splitPane(args.pane, args.direction);
+      else run(name, args);
       return;
     }
 

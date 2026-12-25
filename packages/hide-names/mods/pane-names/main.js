@@ -14,7 +14,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home, layout, shared, spaces } from "herdr";
+import { panes, focused, props, run, theme, home, layout, shared, spaces } from "herdr";
 // names: a made-up folder, branch and name while shared `names.hidden` is on.
 import * as alias from "./alias.js";
 
@@ -66,6 +66,16 @@ function programInk(theme, background) {
   };
 }
 
+function splitPane(pane, direction) {
+  const target = panes().find(p => p.pane === pane);
+  if (!target?.mod) return run("pane.split", { direction, pane });
+  const space = spaces().find(s => s.active);
+  const spaceTabs = new Set((space?.tabs ?? []).map(t => t.id));
+  const folder = panes().find(p => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space?.folder;
+  if (focused()?.pane !== pane) run("pane.focus", { pane });
+  return run("terminal.open", { place: direction, ...(folder ? { folder } : {}) });
+}
+
 // names: the Power Tools layout opts its terminal frames into workspace history.
 function terminalHistoryTarget(bottom) {
   function press(e, cx) {
@@ -95,7 +105,8 @@ export default class Pane extends View {
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        run(command, args);
+        if (command === "pane.split") splitPane(args.pane, args.direction);
+        else run(command, args);
       })
       .child(svg(`mods/pane-names/${icon}.svg`).size(14));
   }
