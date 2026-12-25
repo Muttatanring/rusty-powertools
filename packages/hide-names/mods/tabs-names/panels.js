@@ -24,5 +24,9 @@ export function panelTools(body, workspace) {
     enabled.add(button.id);
     buttons.push(button.variant && button.variant.mod === mod ? { ...button, ...button.variant } : button);
   }
+  const defined = new Set(definitions.map(button => button.id));
+  for (const child of body?.children ?? []) {
+    if (child?.id && !child.hidden && !defined.has(child.id)) enabled.add(child.id);
+  }
   return { buttons, enabled };
 }

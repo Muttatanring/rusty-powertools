@@ -42,6 +42,15 @@ test("workspace switches apply to Files and Changes and preserve custom choices"
   assert.deepEqual(enabled, new Set(["custom", "search"]));
 });
 
+test("visible custom panel children stay enabled without adding toolbar buttons", () => {
+  const skillshare = { id: "skillshare", content: { mod: "skillshare" } };
+  const hidden = { id: "other-custom", hidden: true, content: { mod: "other" } };
+  const { buttons, enabled } = panelTools({ children: [files, changes, skillshare, hidden] }, ["files", "changes"]);
+  assert.deepEqual(buttons.map(b => b.id), ["files", "changes"]);
+  assert.ok(enabled.has("skillshare"));
+  assert.ok(!enabled.has("other-custom"));
+});
+
 test("stale preferences cannot draw or restore an unavailable panel", () => {
   for (const children of [[], [{ ...search, hidden: true }], [{ id: "search", content: { mod: "other" } }]]) {
     const { buttons, enabled } = panelTools({ children }, ["files", "changes", "search"]);
