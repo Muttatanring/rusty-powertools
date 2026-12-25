@@ -1686,6 +1686,10 @@ export default class FileEditor extends View {
               this.drag = { doc: o, x: e.position.x, y: e.position.y, moving: false, zone: null, at: null };
             })
             .on_click((e, cx) => { if (e.click_count === 2) o.temporary = false; this.show(o, cx); cx.notify(); })
+            .on_mouse_down("middle", (_e, cx) => {
+              cx.stop_propagation();
+              if (!o.pinned) { this.tabAction("close", o, cx); cx.notify(); }
+            })
             .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.openTabMenu(o); })
             .when(o.pinned, el => el.child(svg("mods/workspace-chrome/pin.svg").size(12).flex_none().text_color(t.accent)))
             .when(Boolean(o.of), el => el.child(div().flex_none().text_color(t.dim).child("Preview")))
@@ -1718,6 +1722,9 @@ export default class FileEditor extends View {
         out.push(this.button(t, `fe-save-${k}`, d.saving ? "Saving…" : "Save", hint(dirty ? "Save" : "Nothing to save", "save"), does("save"), { off: !dirty }));
       }
     }
+    if (d && !d.of) out.push(this.button(t, `fe-split-${k}`, this.split ? "Move" : "Split",
+      hint(this.split ? "Move to Other Side" : "Split Editor Right", "split-right"), does("split-right"),
+      { off: !this.split && this.of(side).length <= 1 }));
     if (["document", "sheet", "pdf"].includes(d?.kind)) {
       out.push(this.button(t, `fe-external-${k}`, d.on ? "Open local copy" : "Open externally",
         d.on ? "Open a temporary copy. Changes will not be sent back" : "Open in the default application", cx => {

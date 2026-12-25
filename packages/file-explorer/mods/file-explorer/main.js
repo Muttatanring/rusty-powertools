@@ -831,7 +831,7 @@ export default class Files extends View {
           this.opens = (this.opens ?? 0) + 1; // Cancel focus callbacks from any earlier editor open.
           this.act({ op: "open", app: "default", path: ops.under(this.root, path), dir: false }, cx);
         }
-      } else if (clickCount === 1) this.open(path, shared("layout") !== "rusty-powertools", false, cx);
+      } else if (clickCount === 1) this.open(path, true, false, cx);
       else this.open(path);
     }
     cx.notify();

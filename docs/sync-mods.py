@@ -71,7 +71,7 @@ def included(name):
 
 
 
-def mirror(source, dest, dry_run=False, transform=None):
+def mirror(source, dest, dry_run=False, transform=None, transform_extensions=(".js",)):
     """rsync -rc --delete-after with EXCLUDE, in Python, for a machine without rsync (Windows).
 
     Copies every file whose content differs, then deletes what the source no longer has.
@@ -91,7 +91,7 @@ def mirror(source, dest, dry_run=False, transform=None):
             wanted.add(rel / name)
             src, dst = Path(folder, name), dest / rel / name
             data = src.read_bytes()
-            if transform and (rel / name).suffix == ".js":
+            if transform and (rel / name).suffix in transform_extensions:
                 data = transform(data)
             if dst.is_file() and not dst.is_symlink() and dst.read_bytes() == data:
                 continue
@@ -102,7 +102,7 @@ def mirror(source, dest, dry_run=False, transform=None):
                 # Whole file at once, over the old one: Herdr reloads a mod as soon as one of its
                 # files changes, and a file removed first could be found missing.
                 stage = dst.with_name(f".sync-{name}")
-                if transform and (rel / name).suffix == ".js":
+                if transform and (rel / name).suffix in transform_extensions:
                     stage.write_bytes(data)
                     shutil.copystat(src, stage)
                 else:
@@ -125,7 +125,14 @@ def mirror(source, dest, dry_run=False, transform=None):
 
 def editor_transform(home, name):
     """Adapt editor clients when this Herdr home installs the renamed local editor."""
-    if name not in EDITOR_CLIENTS or not (home / "mods" / LOCAL_EDITOR / "mod.json").is_file():
+    if name not in EDITOR_CLIENTS:
+        return None
+    return local_editor_transform(home)
+
+
+def local_editor_transform(home):
+    """Adapt the source file-editor package when mirroring it to its renamed local mod."""
+    if not (home / "mods" / LOCAL_EDITOR / "mod.json").is_file():
         return None
     return lambda data: EDITOR_REF.sub(b"powertools-file-editor", data)
 
@@ -170,6 +177,15 @@ def check(mods, home, rsync):
             lines = mirror(source, alias, dry_run=True, transform=editor_transform(home, "editor-links"))
             if lines:
                 stale["mods/powertools-editor-links"] = lines
+    source = mods.get("file-editor")
+    if source and (home / "mods" / LOCAL_EDITOR / "mod.json").is_file():
+        alias_editor = home / "mods" / LOCAL_EDITOR
+        if alias_editor.is_symlink() or not alias_editor.is_dir():
+            stale[f"mods/{LOCAL_EDITOR}"] = ["no copy"]
+        else:
+            lines = mirror(source, alias_editor, dry_run=True, transform=local_editor_transform(home), transform_extensions=(".js", ".json"))
+            if lines:
+                stale[f"mods/{LOCAL_EDITOR}"] = lines
     if layout_differs(home):
         stale[str(LAYOUT)] = ["not the checkout's file"]
     return stale
@@ -234,6 +250,14 @@ def sync(mods, home, rsync):
             raise ValueError(f"Expected a real directory at {alias}")
         if mirror(source, alias, transform=editor_transform(home, "editor-links")):
             print("Synced powertools-editor-links", flush=True)
+
+    source = mods.get("file-editor")
+    alias_editor = runtime / LOCAL_EDITOR
+    if source and (alias_editor / "mod.json").is_file():
+        if alias_editor.is_symlink() or not alias_editor.is_dir():
+            raise ValueError(f"Expected a real directory at {alias_editor}")
+        if mirror(source, alias_editor, transform=local_editor_transform(home), transform_extensions=(".js", ".json")):
+            print(f"Synced {LOCAL_EDITOR}", flush=True)
 
     if layout_differs(home):
         dest = home / LAYOUT
