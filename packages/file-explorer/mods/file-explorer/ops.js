@@ -71,10 +71,12 @@ export function openPane(mod, tab, request) {
       const tabKey = `space:${space.id}`;
       const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
       const existing = panes().find((p) => spaceTabs.has(p.tab) && p.mod === mod);
+      const f = focused(), focusedPane = panes().find((p) => p.pane === f?.pane);
+      const folder = (!focusedPane?.mod && f?.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
       setShared(`${mod}.open`, { ...request, tab: tabKey, at: Date.now() });
       if (existing) run("pane.focus", { pane: existing.pane });
       else run("tab.new", {
-        name: mod === "git-diff" ? "Diff" : "Editor", space: space.id, mod,
+        name: mod === "git-diff" ? "Diff" : "Editor", space: space.id, ...(folder ? { folder } : {}), mod,
         props: { tab: tabKey }, focus: true,
       });
       return;

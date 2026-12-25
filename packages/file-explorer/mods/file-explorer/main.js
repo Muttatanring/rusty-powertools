@@ -124,11 +124,12 @@ function keyOf(action) {
 const undoKey = () => keyOf(`${MOD}.undo`);
 
 // A mod pane (the editor) is in no folder: while one has the focus, the panel goes on showing
-// the folder of the terminal that had it before, in that tab. With nothing held (a reload of
-// the mod empties `held`, and a tab can come back with its mod pane focused) it is the tab's
-// first terminal's, else the space's first terminal's. The space's `folder` is the last
-// resort: it is where the space was made, often another project.
+// the folder of the terminal that had it before, in that tab or Space. With nothing held (a
+// reload of the mod empties these maps) it is the tab's first terminal's, else the Space's first
+// terminal's. The Space's `folder` is the last resort: it is where the Space was made, often
+// another project.
 const held = new Map();
+const heldSpace = new Map();
 function terminalFolder(space, tab) {
   const all = panes().filter(p => p.terminal && p.cwd), tabs = new Set((space?.tabs ?? []).map(t => t.id));
   return (all.find(p => p.tab === tab) ?? all.find(p => tabs.has(p.tab)))?.cwd ?? null;
@@ -136,10 +137,15 @@ function terminalFolder(space, tab) {
 function location() {
   const space = spaces().find(s => s.active), f = focused();
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
-  if (pane?.mod && held.has(pane.tab)) return held.get(pane.tab);
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  if (pane?.mod) return held.get(pane.tab) ?? heldSpace.get(space?.id) ?? {
+    cwd: terminalFolder(space, pane.tab) || space?.folder, on, space: space?.id,
+  };
   const at = { cwd: pane?.cwd || f?.cwd || terminalFolder(space, pane?.tab ?? f?.tab) || space?.folder, on, space: space?.id };
-  if (pane && !pane.mod) held.set(pane.tab, at);
+  if (pane && !pane.mod) {
+    held.set(pane.tab, at);
+    if (space?.id) heldSpace.set(space.id, at);
+  }
   return at;
 }
 const key = () => JSON.stringify(location());
@@ -825,7 +831,7 @@ export default class Files extends View {
           this.opens = (this.opens ?? 0) + 1; // Cancel focus callbacks from any earlier editor open.
           this.act({ op: "open", app: "default", path: ops.under(this.root, path), dir: false }, cx);
         }
-      } else if (clickCount === 1) this.open(path, true, false, cx);
+      } else if (clickCount === 1) this.open(path, shared("layout") !== "rusty-powertools", false, cx);
       else this.open(path);
     }
     cx.notify();

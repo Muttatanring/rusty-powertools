@@ -538,11 +538,13 @@ export default class ProjectSearch extends View {
         const tabKey = `space:${space.id}`;
         const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
         const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        const active = focused(), activePane = panes().find((p) => p.pane === active?.pane);
+        const folder = (!activePane?.mod && active?.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
         this.cursor = m ? m.id : fileKey(f.path);
         this.remember();
         setShared(`${EDITOR}.open`, { tab: tabKey, path: ops.under(r.root, f.path), on: r.on ?? null, at: Date.now(), select });
         if (editor) run("pane.focus", { pane: editor.pane });
-        else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+        else run("tab.new", { name: "Editor", space: space.id, ...(folder ? { folder } : {}), mod: EDITOR, props: { tab: tabKey }, focus: true });
         return;
       }
     }

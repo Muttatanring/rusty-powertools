@@ -96,9 +96,11 @@ export async function handleLink({ link, source }) {
       const tabKey = `space:${space.id}`;
       const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
       const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+      const sourcePane = panes().find((p) => p.pane === source.pane);
+      const folder = (!sourcePane?.mod && source.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
       setShared(`${EDITOR}.open`, { tab: tabKey, path, on, at: Date.now(), select });
       if (editor) run("pane.focus", { pane: editor.pane });
-      else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+      else run("tab.new", { name: "Editor", space: space.id, ...(folder ? { folder } : {}), mod: EDITOR, props: { tab: tabKey }, focus: true });
       return "handled";
     }
   }

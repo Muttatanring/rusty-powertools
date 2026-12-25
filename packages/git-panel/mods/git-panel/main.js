@@ -108,18 +108,24 @@ function bindCommit(cx) {
 }
 
 // A mod pane (the diff, the editor) is in no folder: while one has the focus, the panel goes
-// on showing the repository of the terminal that had it before, in that tab. With nothing
-// held (a reload of the mod empties `held`, and a tab can come back with its mod pane
-// focused) it is the tab's first terminal's, else the space's first terminal's. The space's
-// `folder` is the last resort: it is where the space was made, often another project.
+// on showing the repository of the terminal that had it before, in that tab or Space. With
+// nothing held (a reload of the mod empties these maps, and a tab can come back with its mod
+// pane focused) it is the tab's first terminal's, else the Space's first terminal's. The
+// Space's `folder` is the last resort: it is where the Space was made, often another project.
 const held = new Map();
+const heldSpace = new Map();
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  if (pane?.mod && held.has(pane.tab)) return held.get(pane.tab);
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  const at = { cwd: pane?.cwd || f?.cwd || terminalFolder(space, pane?.tab ?? f?.tab) || space?.folder, on };
-  if (pane && !pane.mod) held.set(pane.tab, at);
+  if (pane?.mod) return held.get(pane.tab) ?? heldSpace.get(space?.id) ?? {
+    cwd: terminalFolder(space, pane.tab) || space?.folder, on, space: space?.id,
+  };
+  const at = { cwd: pane?.cwd || f?.cwd || terminalFolder(space, pane?.tab ?? f?.tab) || space?.folder, on, space: space?.id };
+  if (pane && !pane.mod) {
+    held.set(pane.tab, at);
+    if (space?.id) heldSpace.set(space.id, at);
+  }
   return at;
 }
 function terminalFolder(space, tab) {
@@ -1095,10 +1101,11 @@ export default class GitPanel extends View {
         const tabKey = `space:${space.id}`;
         const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
         const existing = panes().find((p) => spaceTabs.has(p.tab) && p.mod === mod);
+        const folder = terminalFolder(space, targetTab ?? f?.tab) || space.folder;
         setShared(`${mod}.open`, { ...ask, tab: tabKey, on: this.on ?? null, at: Date.now() });
         if (existing) run("pane.focus", { pane: existing.pane });
         else run("tab.new", {
-          name: mod === DIFF ? "Diff" : "Editor", space: space.id, mod,
+          name: mod === DIFF ? "Diff" : "Editor", space: space.id, ...(folder ? { folder } : {}), mod,
           props: { tab: tabKey }, focus: true,
         });
         return;

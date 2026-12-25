@@ -148,12 +148,14 @@ export default class Tabs extends View {
       const tabKey = `space:${space.id}`;
       const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
       const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === "file-editor");
+      const active = focused(), activePane = panes().find((p) => p.pane === active?.pane);
+      const folder = (!activePane?.mod && active?.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
       if (editor) {
         if (command === "toggle-editor" && focused()?.tab === editor.tab)
           return run("tab.close", { id: editor.tab });
         return run("pane.focus", { pane: editor.pane });
       }
-      return run("tab.new", { name: "Editor", space: space.id, mod: "file-editor", props: { tab: tabKey }, focus: true });
+      return run("tab.new", { name: "Editor", space: space.id, ...(folder ? { folder } : {}), mod: "file-editor", props: { tab: tabKey }, focus: true });
     }
     const here = panes().filter(p => p.tab === tab);
     const editor = here.find(p => p.mod === "file-editor");

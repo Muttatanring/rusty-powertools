@@ -8,13 +8,14 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { appHome, props, closeOverlay, openOverlay, readTextFile, theme, setShared, run } from "herdr";
+import { appHome, props, closeOverlay, openOverlay, readTextFile, theme, setShared, run, shared } from "herdr";
 import * as ops from "./ops.js";
 import * as external from "./external-apps.js";
 import { askToDelete } from "./confirm.js";
 
 const MOD = "file-explorer";
 const DIFF = "git-diff";
+const EDITOR = "file-editor";
 // The Search panel: what it reads in shared state, and the command that shows it (its header).
 const SEARCH = "project-search";
 const ROW = 31;
@@ -92,6 +93,10 @@ function rows(m, apps, diffInstalled, localCopy) {
       label: "Open Diff", icon: "diff",
       act: () => ops.openPane(DIFF, m.tab, { ...m.diff, on: m.on ?? null, source: { kind: "work" } }),
     });
+    if (!m.dir && m.tab && typeof shared === "function" && shared("layout") === "rusty-powertools") actions.unshift(
+      { label: "Open to the Side", icon: "open", act: () => ops.openPane(EDITOR, m.tab, { path: abs, on: m.on ?? null, temporary: false, aside: true }) },
+      { label: "Open in New Tab", icon: "open", act: () => ops.openPane(EDITOR, m.tab, { path: abs, on: m.on ?? null, temporary: false }) },
+    );
     out.push({ section: name }, ...actions);
     // In the folder clicked, or next to the file clicked.
     out.push(...create(m.dir ? m.path : ops.parent(m.path), actions.length > 0));

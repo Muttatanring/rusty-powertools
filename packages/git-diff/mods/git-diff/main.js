@@ -908,6 +908,8 @@ export default class GitDiff extends View {
         const tabKey = `space:${space.id}`;
         const spaceTabs = new Set((space.tabs ?? []).map((t) => t.id));
         const editor = panes().find((p) => spaceTabs.has(p.tab) && p.mod === EDITOR);
+        const active = focused(), activePane = panes().find((p) => p.pane === active?.pane);
+        const folder = (!activePane?.mod && active?.cwd) || panes().find((p) => spaceTabs.has(p.tab) && p.terminal && p.cwd)?.cwd || space.folder;
         const first = this.doc?.unified.find((row) => row.kind === "+" || row.kind === "-");
         const line = first?.next ?? null;
         const path = r.source.kind === "history" ? r.source.path : f.path;
@@ -916,7 +918,7 @@ export default class GitDiff extends View {
           ...(line && r.source.kind === "work" ? { select: { line, start: 0, end: 0 } } : {}),
         });
         if (editor) run("pane.focus", { pane: editor.pane });
-        else run("tab.new", { name: "Editor", space: space.id, mod: EDITOR, props: { tab: tabKey }, focus: true });
+        else run("tab.new", { name: "Editor", space: space.id, ...(folder ? { folder } : {}), mod: EDITOR, props: { tab: tabKey }, focus: true });
         return;
       }
     }
