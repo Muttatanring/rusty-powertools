@@ -184,7 +184,18 @@ export default class GitDiff extends View {
 
   // Whether this pane's tab is the one on screen.
   shown() {
-    return spaces().some((s) => s.active && s.tabs.some((t) => t.active && t.id === this.tab));
+    const me = this.myPane();
+    return Boolean(me && spaces().some((s) => s.active && s.tabs.some((t) => t.active && t.id === me.tab)));
+  }
+
+  // `this.tab` may be a per-Space key in rusty-powertools, while Herdr's pane has its own tab ID.
+  myPane() {
+    if (typeof this.tab === "string" && this.tab.startsWith("space:")) {
+      const space = spaces().find((s) => s.id === this.tab.slice(6));
+      const tabs = new Set((space?.tabs ?? []).map((t) => t.id));
+      return panes().find((p) => p.mod === MOD && tabs.has(p.tab)) ?? null;
+    }
+    return panes().find((p) => p.mod === MOD && p.tab === this.tab) ?? null;
   }
 
   git(args) {
@@ -233,9 +244,22 @@ export default class GitDiff extends View {
     });
   }
 
+  visibility(cx, visible) {
+    const becameVisible = !this.wasShown && visible;
+    this.wasShown = visible;
+    if (!becameVisible) return;
+    this.stale = true;
+    if (this.req?.source.kind === "work" && !this.listing && app()?.active !== false) {
+      this.stale = false;
+      this.lists(cx);
+    }
+  }
+
   tick(cx) {
+    const visible = this.shown();
+    this.visibility(cx, visible);
     const kind = this.req?.source.kind;
-    if ((kind !== "work" && kind !== "history") || !this.shown()) return;
+    if ((kind !== "work" && kind !== "history") || !visible) return;
     // While Herdr is not the active app the lists aren't read: a watch only marks them stale,
     // and the first tick with Herdr active again reads at once. A request (`take()`) still
     // reads at once. `app` is Herdr's `window()`, as in the Git panel.
@@ -955,7 +979,7 @@ export default class GitDiff extends View {
   // so a step later (a command is not run inside the draw).
   title(cx) {
     if (this.titled || !this.tab || checking()) return;
-    const me = panes().find((p) => p.mod === MOD && p.tab === this.tab);
+    const me = this.myPane();
     if (!me) return;
     this.titled = true;
     if (!me.name) cx.spawn(async (cx) => { await cx.sleep(0); run("pane.rename", { pane: me.pane, name: TITLE }); });
@@ -977,7 +1001,7 @@ export default class GitDiff extends View {
   // The pane became the focused one: Herdr gives a mod pane no keyboard by that, so it is
   // taken here, a moment later.
   arrived(cx) {
-    const me = panes().find((p) => p.mod === MOD && p.tab === this.tab);
+    const me = this.myPane();
     const now = Boolean(me?.focused);
     if (now && !this.wasFocused) cx.timer.after(60, () => this.handle.focus());
     this.wasFocused = now;
@@ -1370,6 +1394,7 @@ export default class GitDiff extends View {
   render(cx) {
     if (this.picker) return this.picker.render(cx);
     if (this.notes) return this.notes.render(cx);
+    this.visibility(cx, this.shown());
     this.reviewState = this.reviewKey ? shared(this.reviewKey) : null;
     fit();
     this.title(cx);

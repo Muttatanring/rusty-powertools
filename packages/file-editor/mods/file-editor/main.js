@@ -304,6 +304,19 @@ export default class FileEditor extends View {
     });
   }
 
+  // `this.tab` can be an editor's per-Space key, not Herdr's `pane.tab` ID.
+  myPane() {
+    const all = panes();
+    const own = this.paneId ? all.find((p) => p.pane === this.paneId && p.mod === MOD) : null;
+    if (own) return own;
+    if (typeof this.tab === "string" && this.tab.startsWith("space:")) {
+      const space = spaces().find((s) => s.id === this.tab.slice(6));
+      const tabs = new Set((space?.tabs ?? []).map((t) => t.id));
+      return all.find((p) => p.mod === MOD && tabs.has(p.tab)) ?? null;
+    }
+    return all.find((p) => p.mod === MOD && p.tab === this.tab) ?? null;
+  }
+
   // The file `side` shows.
   doc(side = this.cur) {
     return this.docs.find(d => d.id === side.active) ?? null;
@@ -1358,7 +1371,8 @@ export default class FileEditor extends View {
   }
 
   revealInFiles(d) {
-    if (!d || focused()?.tab !== this.tab) return;
+    const me = this.myPane();
+    if (!d || focused()?.tab !== (me?.tab ?? this.tab)) return;
     const find = (node) => {
       if (node?.content?.mod === "file-explorer") return [node];
       for (const child of node?.children ?? []) {
@@ -1547,7 +1561,7 @@ export default class FileEditor extends View {
   // none of TITLE, the last this copy gave and an open file's. Herdr keeps the name with the tab,
   // so after a restart it is one of those.
   name(d) {
-    const me = panes().find(p => p.mod === MOD && p.tab === this.tab);
+    const me = this.myPane();
     if (!me) return;
     const want = d?.name ?? TITLE, has = me.name ?? "";
     const ours = !has || has === TITLE || has === this.named || this.docs.some(o => o.name === has);
@@ -2373,7 +2387,7 @@ export default class FileEditor extends View {
   // pane no keyboard by that, so it is taken here. A moment later, and not from a find field,
   // which a click may just have given it.
   arrived(cx) {
-    const me = panes().find(p => p.mod === MOD && p.tab === this.tab);
+    const me = this.myPane();
     const focused = Boolean(me?.focused);
     // Not just after a file asked for with `keep` (load()): Files keeps the keyboard then.
     const kept = () => Date.now() - (this.keptAt ?? 0) < KEEP_FOR;
